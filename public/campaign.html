@@ -8,11 +8,11 @@
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/tailwind.css">
 </head>
-<!-- 单屏布局：桌面端（lg）整页不滚动，标题/指引/表单/产品卡一屏放下；
-     产品极多时仅卡片区内滚动；手机端退化为自然滚动保证可用。 -->
+<!-- 自然滚动布局：图片是竖构图，用正方形图区保证细节清晰可见；
+     页面允许向下滚动，页眉吸顶保证导航随时可点。 -->
 
-<body class="bg-gray-100 lg:h-screen lg:overflow-hidden flex flex-col">
-    <header class="bg-white border-b border-gray-200 shrink-0">
+<body class="bg-gray-100 min-h-screen flex flex-col">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
         <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
             <a href="/"
                 class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-gray-800 whitespace-nowrap">&larr;
@@ -38,10 +38,10 @@
         </div>
     </header>
 
-    <main class="flex-1 lg:overflow-hidden flex flex-col w-full max-w-6xl mx-auto px-4 py-3">
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 py-4">
         <div id="loading" class="text-center text-gray-400 py-20 m-auto">Loading...</div>
 
-        <div id="content" class="hidden flex-1 lg:overflow-hidden flex-col">
+        <div id="content" class="hidden">
             <!-- 标题行：徽章 + 标题 + 日期一行放平，压缩纵向空间 -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 shrink-0">
                 <span id="type-badge"></span>
@@ -94,10 +94,8 @@
                     behalf.</p>
             </div>
 
-            <!-- 产品区：占满剩余高度；卡片紧凑化（小图 + 关键数字），超出仅此区内滚动 -->
-            <div id="products"
-                class="flex-1 lg:overflow-y-auto grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 content-start pb-3">
-            </div>
+            <!-- 产品区：正方形图区 + 大卡，页面自然滚动 -->
+            <div id="products" class="grid gap-4 pb-6"></div>
         </div>
 
         <div id="error" class="hidden text-center text-red-500 py-20 m-auto"></div>
@@ -148,13 +146,14 @@
 
         // ---------- 渲染 ----------
 
-        // 产品媒体轮播：横向 scroll-snap 滑动（触屏/箭头/滚轮），图片可点击放大，视频卡内直接播。
+        // 产品媒体轮播：横向 scroll-snap 滑动（触屏/箭头），图片可点击放大，视频卡内直接播。
+        // 图区固定正方形（aspect-square）：竖构图产品图按最大尺寸完整展示，不再被压成小条。
         // media 来自 API：主图永远第一位；无后台媒体时即只有主图，箭头/计数自动隐藏。
         const zoomIcon = '<svg class="w-3.5 h-3.5 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>';
         function mediaList(p) {
             return (p.media && p.media.length) ? p.media : [{ kind: 'image', url: p.image }];
         }
-        function mediaCarousel(p, heightCls) {
+        function mediaCarousel(p) {
             const items = mediaList(p);
             const many = items.length > 1;
             const slides = items.map((m, i) => m.kind === 'video'
@@ -168,7 +167,7 @@
                    </div>`).join('');
             return `
                 <div class="relative">
-                    <div class="media-track flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded bg-gray-50 ${heightCls}" data-pid="${esc(p.id)}" style="scrollbar-width:none;-ms-overflow-style:none">
+                    <div class="media-track flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded bg-white aspect-square w-full" data-pid="${esc(p.id)}" style="scrollbar-width:none;-ms-overflow-style:none">
                         ${slides}
                     </div>
                     ${many ? `
@@ -183,8 +182,8 @@
             const reached = p.pledged >= p.target;
             return `
                 <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col">
-                    ${mediaCarousel(p, 'h-28')}
-                    <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
+                    ${mediaCarousel(p)}
+                    <h3 class="text-sm font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
                     <div class="mt-1.5">
                         <div class="h-1.5 bg-gray-200 rounded-full overflow-hidden">
                             <div class="h-full ${reached ? 'bg-green-500' : 'bg-blue-500'} rounded-full" style="width:${pct}%"></div>
@@ -206,8 +205,8 @@
             const pct = p.total ? Math.round((p.remaining / p.total) * 100) : 0;
             return `
                 <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col ${soldOut ? 'opacity-60' : ''}">
-                    ${mediaCarousel(p, 'h-44')}
-                    <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
+                    ${mediaCarousel(p)}
+                    <h3 class="text-sm font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
                     <div class="text-center mt-1">
                         <span class="text-xl font-extrabold ${soldOut ? 'text-red-500' : 'text-orange-500'}" data-remaining="${esc(p.id)}">${soldOut ? 'Sold out' : fmt(p.remaining)}</span>
                         <span class="text-xs text-gray-400 block">of ${fmt(p.total)} left</span>
@@ -250,11 +249,11 @@
             // 角色指引：只在活动进行中时显示（已结束的页面只展示结果，不再引导下单）
             $('guide-crowdfund').classList.toggle('hidden', !(isActive && c.type === 'crowdfund'));
             $('guide-flashsale').classList.toggle('hidden', !(isActive && c.type === 'flashsale'));
-            // 限量款图大（h-44）每行少放几列，众筹图小（h-28）多放几列：按类型切换栅格
-            const gridBase = 'flex-1 lg:overflow-y-auto grid gap-3 content-start pb-3';
+            // 大卡栅格：桌面 3~4 列、手机 1 列（竖图要大才看得清，不再追求强行一屏放完）
+            const gridBase = 'grid gap-4 pb-6';
             $('products').className = c.type === 'crowdfund'
-                ? `${gridBase} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`
-                : `${gridBase} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`;
+                ? `${gridBase} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`
+                : `${gridBase} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3`;
             $('products').innerHTML = c.products.map(c.type === 'crowdfund' ? productCardCrowdfund : productCardFlashsale).join('');
             if (c.type === 'crowdfund') {
                 $('pledge-panel').classList.toggle('hidden', !isActive);
@@ -276,9 +275,7 @@
                 document.querySelectorAll('.order-btn').forEach((el) => { el.disabled = true; });
             }
             $('loading').classList.add('hidden');
-            const content = $('content');
-            content.classList.remove('hidden');
-            content.classList.add('flex'); // hidden 切换后恢复 flex 列布局（单屏约束依赖它）
+            $('content').classList.remove('hidden');
         }
 
         // ---------- 提交 ----------
