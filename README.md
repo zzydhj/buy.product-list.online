@@ -11,6 +11,9 @@ Cloudflare Pages（静态页 + Functions API）+ D1（SQLite），与 product-li
 - **业务员归属**：专属链接 `https://域名/flash?ref=业务员码`（抢购）或 `https://域名/crowd?ref=业务员码`（众筹）。
   短入口是**永久链接**：服务端自动 302 到当前进行中的对应类型活动，换活动/开新一期不用换链接；
   活动页顶部有 Group Pre-order / Limited Edition 互跳导航（ref 自动透传），客户发一个链接两类活动都能逛。
+- **产品媒体**：卡片图支持多图/视频横向轮播，点击可全屏放大（视频卡内直接播）。
+  媒体按**型号全局挂载**（跨活动共用），在管理页底部添加 URL（资源本体传图床，视频限 mp4）；
+  主图永远排第一，未配媒体时卡片回退单图展示。
 
 ## 目录结构
 
@@ -23,19 +26,21 @@ public/            静态页面（CF Pages 输出目录）
 functions/         Pages Functions（服务端 API）
   _shared.js       共享工具（不路由）：config 读取、SHA-256、限流、短入口重定向
   _stats.js        实时数字聚合（不路由）
+  _media.js        产品媒体查询（不路由）
   flash.js         GET /flash 短入口：302 到当前抢购活动（透传 ref）
   crowd.js         GET /crowd 短入口：302 到当前众筹活动（透传 ref）
   api/campaigns.js       GET 活动列表
-  api/campaigns/[id].js  GET 活动详情 + 实时数字 + 业务员名单
+  api/campaigns/[id].js  GET 活动详情 + 实时数字 + 媒体列表 + 业务员名单
   api/pledge.js          POST 众筹提交
   api/order.js           POST 抢购下单（密码即身份 + 原子扣减）
   api/admin/entries.js   GET 管理明细（x-admin-password 头）
   api/admin/export.js    GET CSV 导出（带 UTF-8 BOM）
+  api/admin/media.js     GET/POST/DELETE 产品媒体管理（x-admin-password 头）
 data/config.json   活动与人员配置（唯一手工数据文件）
-schema.sql         D1 建表
+schema.sql         D1 建表（pledges/orders/stock/media）
 tools/hash.mjs     密码哈希生成
 tools/seed.mjs     生成 seed.sql（建表 + 抢购库存初始化，幂等）
-tools/smoke.mjs    全链路冒烟测试（35 项断言，含并发防超卖压测与短入口跳转）
+tools/smoke.mjs    全链路冒烟测试（46 项断言，含并发防超卖压测、短入口跳转与媒体管理）
 ```
 
 ## 本地开发
@@ -48,7 +53,9 @@ npm run dev                                                        # http://127.
 node tools/smoke.mjs                                               # 冒烟测试（需先起 dev）
 ```
 
-重置本地数据：`npx wrangler d1 execute crowd-db --local --command "DELETE FROM orders; DELETE FROM pledges; UPDATE stock SET remaining = total;"`
+重置本地数据：`npx wrangler d1 execute crowd-db --local --command "DELETE FROM orders; DELETE FROM pledges; DELETE FROM media; UPDATE stock SET remaining = total;"`
+
+注意：提交类接口有同 IP 每分钟限流（内存级），连续多轮测试可能触发 429；重启 dev 服务或等 60 秒即可。
 
 ## Cloudflare 部署（一次性）
 
@@ -78,6 +85,8 @@ node tools/smoke.mjs                                               # 冒烟测�
   把 code / name / passwordSha256 写进 config.json 的 `salespeople`，git push。明文密码不进仓库。
 - **业务员专属链接**：抢购发 `https://buy.product-list.online/flash?ref=code`，
   众筹发 `https://buy.product-list.online/crowd?ref=code`（短入口永久有效，自动跳到当前活动）
+- **加产品图/视频**：先把文件传到图床（与产品主图同一地方，视频用 mp4），
+  再到 `/admin.html` 底部 Product media 区选型号、粘 URL、Add；对所有含该型号的活动立即生效。
 - **看数据 / 导 CSV**：`/admin.html`，老板密码登录（演示密码见下，上线前务必更换）。
 
 ## 演示账号（上线前必须更换）

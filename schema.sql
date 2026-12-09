@@ -29,5 +29,18 @@ CREATE TABLE IF NOT EXISTS stock (
   PRIMARY KEY (campaign_id, product_id)
 );
 
+-- 产品媒体（多图/视频）：按型号全局挂载，同一型号跨活动共用；
+-- 资源本体存图床，这里只存 URL。主图（config 推导）永远排第一，本表是追加的角度图/细节图/视频。
+CREATE TABLE IF NOT EXISTS media (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  product_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'image',   -- image | video
+  url TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0,      -- 小号在前
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(product_id, url)
+);
+
 CREATE INDEX IF NOT EXISTS idx_pledges_campaign ON pledges(campaign_id);
 CREATE INDEX IF NOT EXISTS idx_orders_campaign ON orders(campaign_id, product_id);
+CREATE INDEX IF NOT EXISTS idx_media_product ON media(product_id, sort, id);

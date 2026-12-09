@@ -151,5 +151,52 @@ console.log(`== 冒烟测试 ${BASE} ==`);
   check('非法 type 400', csvBad.status === 400, `status=${csvBad.status}`);
 }
 
+// ---------- 产品媒体（卡片轮播多图/视频素材） ----------
+{
+  const H = { 'x-admin-password': OWNER_PW };
+  const IMG = 'https://hande.zzydhj.com/hande/HY080-D-angle.jpg';
+  const VID = 'https://hande.zzydhj.com/hande/HY080-D-demo.mp4';
+
+  const noPw = await post('/api/admin/media', { product: 'HY080-D', kind: 'image', url: IMG });
+  check('无密码添加媒体 401', noPw.status === 401, `status=${noPw.status}`);
+
+  const unknown = await post('/api/admin/media', { product: 'NO-SUCH', kind: 'image', url: IMG }, H);
+  check('未知型号 400', unknown.status === 400 && unknown.body.error === 'unknown_product', JSON.stringify(unknown.body));
+
+  const badVideo = await post('/api/admin/media', { product: 'HY080-D', kind: 'video', url: 'https://x.com/a.mov' }, H);
+  check('视频非 mp4 400', badVideo.status === 400 && badVideo.body.error === 'video_must_be_mp4', JSON.stringify(badVideo.body));
+
+  const badImg = await post('/api/admin/media', { product: 'HY080-D', kind: 'image', url: 'https://x.com/a.exe' }, H);
+  check('图片非图片扩展名 400', badImg.status === 400 && badImg.body.error === 'unsupported_image_type', JSON.stringify(badImg.body));
+
+  const add1 = await post('/api/admin/media', { product: 'HY080-D', kind: 'image', url: IMG }, H);
+  check('添加图片 ok', add1.status === 200 && add1.body.media.length === 1, JSON.stringify(add1.body));
+
+  const dup = await post('/api/admin/media', { product: 'HY080-D', kind: 'image', url: IMG }, H);
+  check('重复 URL 409', dup.status === 409 && dup.body.error === 'duplicate_url', JSON.stringify(dup.body));
+
+  const add2 = await post('/api/admin/media', { product: 'HY080-D', kind: 'video', url: VID }, H);
+  check('添加视频 ok（共 2 条）', add2.status === 200 && add2.body.media.length === 2, JSON.stringify(add2.body));
+
+  const detail = await req(`/api/campaigns/${FLASH}`);
+  const p80m = detail.body.campaign.products.find((p) => p.id === 'HY080-D');
+  check('活动详情 media = 主图+2 条（主图第一位）',
+    p80m.media.length === 3 && p80m.media[0].url === p80m.image && p80m.media[1].kind === 'image' && p80m.media[2].kind === 'video',
+    JSON.stringify(p80m.media));
+
+  const list = await req('/api/admin/media?product=HY080-D', { headers: H });
+  check('管理端列表 2 条（不含主图）', list.status === 200 && list.body.media.length === 2, JSON.stringify(list.body));
+
+  // 自清理：删掉测试添加的媒体，保证脚本可重复跑（不依赖外部重置 media 表）
+  let delOk = true;
+  for (const m of add2.body.media) {
+    const d = await req(`/api/admin/media?id=${m.id}`, { method: 'DELETE', headers: H });
+    if (d.status !== 200) delOk = false;
+  }
+  check('删除媒体 ok（测试自清理）', delOk);
+  const gone = await req(`/api/admin/media?id=${add2.body.media[0].id}`, { method: 'DELETE', headers: H });
+  check('再删已删 id 404', gone.status === 404, `status=${gone.status}`);
+}
+
 console.log(`\n== 结果：${pass} 通过 / ${fail} 失败 ==`);
 process.exit(fail ? 1 : 0);

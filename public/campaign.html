@@ -108,6 +108,21 @@
         class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50">
     </div>
 
+    <!-- 放大查看（lightbox）：大图/视频 + 左右切换 + ESC/遮罩关闭 -->
+    <div id="lightbox" class="hidden fixed inset-0 bg-gray-900/90 z-[60]">
+        <button id="lb-close"
+            class="absolute top-3 right-4 w-10 h-10 text-white text-3xl leading-none hover:text-gray-300 z-10"
+            aria-label="Close">&times;</button>
+        <button id="lb-prev"
+            class="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 text-white text-2xl font-bold leading-none hover:bg-white/30 z-10"
+            aria-label="Previous">&#8249;</button>
+        <button id="lb-next"
+            class="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 text-white text-2xl font-bold leading-none hover:bg-white/30 z-10"
+            aria-label="Next">&#8250;</button>
+        <div id="lb-body" class="w-full h-full flex items-center justify-center p-4 sm:p-12"></div>
+        <div id="lb-caption" class="absolute bottom-3 left-0 right-0 text-center text-white/90 text-sm"></div>
+    </div>
+
     <script>
         // 活动页：?id=活动ID [&ref=业务员码]。按活动类型渲染众筹或抢购形态。
         // 众筹：页首一个表单（邮箱 + 每型号数量在卡片上）；抢购：每卡片数量 + Order，业务员身份共享。
@@ -133,12 +148,42 @@
 
         // ---------- 渲染 ----------
 
+        // 产品媒体轮播：横向 scroll-snap 滑动（触屏/箭头/滚轮），图片可点击放大，视频卡内直接播。
+        // media 来自 API：主图永远第一位；无后台媒体时即只有主图，箭头/计数自动隐藏。
+        const zoomIcon = '<svg class="w-3.5 h-3.5 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>';
+        function mediaList(p) {
+            return (p.media && p.media.length) ? p.media : [{ kind: 'image', url: p.image }];
+        }
+        function mediaCarousel(p, heightCls) {
+            const items = mediaList(p);
+            const many = items.length > 1;
+            const slides = items.map((m, i) => m.kind === 'video'
+                ? `<div class="relative w-full h-full shrink-0 snap-center bg-black">
+                       <video class="w-full h-full object-contain" controls preload="metadata" src="${esc(m.url)}"></video>
+                       <button class="video-zoom absolute top-1 right-1 w-6 h-6 rounded bg-gray-900/60 text-white hover:bg-gray-900/85" data-pid="${esc(p.id)}" data-idx="${i}" aria-label="Enlarge video">${zoomIcon}</button>
+                   </div>`
+                : `<div class="w-full h-full shrink-0 snap-center">
+                       <img src="${esc(m.url)}" alt="${esc(p.name)}" loading="lazy"
+                            class="w-full h-full object-contain cursor-zoom-in zoomable" data-pid="${esc(p.id)}" data-idx="${i}">
+                   </div>`).join('');
+            return `
+                <div class="relative">
+                    <div class="media-track flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded bg-gray-50 ${heightCls}" data-pid="${esc(p.id)}" style="scrollbar-width:none;-ms-overflow-style:none">
+                        ${slides}
+                    </div>
+                    ${many ? `
+                    <button class="media-prev absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/85 shadow text-gray-700 font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Previous image">&#8249;</button>
+                    <button class="media-next absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/85 shadow text-gray-700 font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Next image">&#8250;</button>
+                    <span class="media-count absolute bottom-1 right-1 bg-gray-900/60 text-white text-[10px] px-1.5 py-0.5 rounded" data-pid="${esc(p.id)}">1 / ${items.length}</span>` : ''}
+                </div>`;
+        }
+
         function productCardCrowdfund(p) {
             const pct = p.target ? Math.min(100, Math.round((p.pledged / p.target) * 100)) : 0;
             const reached = p.pledged >= p.target;
             return `
                 <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col">
-                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-24 object-contain rounded bg-gray-50">
+                    ${mediaCarousel(p, 'h-28')}
                     <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
                     <div class="mt-1.5">
                         <div class="h-1.5 bg-gray-200 rounded-full overflow-hidden">
@@ -161,7 +206,7 @@
             const pct = p.total ? Math.round((p.remaining / p.total) * 100) : 0;
             return `
                 <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col ${soldOut ? 'opacity-60' : ''}">
-                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-24 object-contain rounded bg-gray-50">
+                    ${mediaCarousel(p, 'h-44')}
                     <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
                     <div class="text-center mt-1">
                         <span class="text-xl font-extrabold ${soldOut ? 'text-red-500' : 'text-orange-500'}" data-remaining="${esc(p.id)}">${soldOut ? 'Sold out' : fmt(p.remaining)}</span>
@@ -205,6 +250,11 @@
             // 角色指引：只在活动进行中时显示（已结束的页面只展示结果，不再引导下单）
             $('guide-crowdfund').classList.toggle('hidden', !(isActive && c.type === 'crowdfund'));
             $('guide-flashsale').classList.toggle('hidden', !(isActive && c.type === 'flashsale'));
+            // 限量款图大（h-44）每行少放几列，众筹图小（h-28）多放几列：按类型切换栅格
+            const gridBase = 'flex-1 lg:overflow-y-auto grid gap-3 content-start pb-3';
+            $('products').className = c.type === 'crowdfund'
+                ? `${gridBase} grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5`
+                : `${gridBase} grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`;
             $('products').innerHTML = c.products.map(c.type === 'crowdfund' ? productCardCrowdfund : productCardFlashsale).join('');
             if (c.type === 'crowdfund') {
                 $('pledge-panel').classList.toggle('hidden', !isActive);
@@ -305,12 +355,79 @@
             }
         }
 
+        // ---------- 轮播交互与放大查看 ----------
+
+        function scrollTrack(pid, dir) {
+            const track = document.querySelector(`.media-track[data-pid="${CSS.escape(pid)}"]`);
+            if (track) track.scrollBy({ left: dir * track.clientWidth, behavior: 'smooth' });
+        }
+
+        let LB = null; // { items, idx, name }
+        function openLightbox(pid, idx) {
+            const p = CAMPAIGN && CAMPAIGN.products.find((x) => x.id === pid);
+            if (!p) return;
+            const items = mediaList(p);
+            LB = { items, idx: Math.max(0, Math.min(idx || 0, items.length - 1)), name: p.name };
+            renderLightbox();
+            $('lightbox').classList.remove('hidden');
+        }
+        function renderLightbox() {
+            const m = LB.items[LB.idx];
+            $('lb-body').innerHTML = m.kind === 'video'
+                ? `<video class="max-w-full max-h-[85vh]" controls autoplay src="${esc(m.url)}"></video>`
+                : `<img class="max-w-full max-h-[85vh] object-contain" src="${esc(m.url)}" alt="${esc(LB.name)}">`;
+            $('lb-caption').textContent = `${LB.name} · ${LB.idx + 1} / ${LB.items.length}`;
+            const many = LB.items.length > 1;
+            $('lb-prev').classList.toggle('hidden', !many);
+            $('lb-next').classList.toggle('hidden', !many);
+        }
+        function closeLightbox() {
+            $('lightbox').classList.add('hidden');
+            $('lb-body').innerHTML = ''; // 销毁 video 节点，停止播放
+            LB = null;
+        }
+        function stepLightbox(dir) {
+            if (!LB) return;
+            LB.idx = (LB.idx + dir + LB.items.length) % LB.items.length;
+            renderLightbox();
+        }
+
+        $('lb-close').addEventListener('click', closeLightbox);
+        $('lb-prev').addEventListener('click', () => stepLightbox(-1));
+        $('lb-next').addEventListener('click', () => stepLightbox(1));
+        // 点遮罩空白处关闭（点大图/视频本身不关）
+        $('lightbox').addEventListener('click', (e) => {
+            if (e.target === $('lightbox') || e.target === $('lb-body')) closeLightbox();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (!LB) return;
+            if (e.key === 'Escape') closeLightbox();
+            else if (e.key === 'ArrowLeft') stepLightbox(-1);
+            else if (e.key === 'ArrowRight') stepLightbox(1);
+        });
+
         // ---------- 事件绑定与加载 ----------
 
         document.addEventListener('click', (e) => {
+            const zoom = e.target.closest('.zoomable, .video-zoom');
+            if (zoom) return openLightbox(zoom.dataset.pid, parseInt(zoom.dataset.idx, 10));
+            const prev = e.target.closest('.media-prev');
+            if (prev) return scrollTrack(prev.dataset.pid, -1);
+            const next = e.target.closest('.media-next');
+            if (next) return scrollTrack(next.dataset.pid, 1);
             const btn = e.target.closest('.order-btn');
             if (btn) submitOrder(btn.dataset.pid, btn);
         });
+        // 滑动时更新计数角标（scroll 不冒泡，用捕获阶段委托）
+        document.addEventListener('scroll', (e) => {
+            const track = e.target && e.target.closest ? e.target.closest('.media-track') : null;
+            if (!track || !track.clientWidth) return;
+            const count = document.querySelector(`.media-count[data-pid="${CSS.escape(track.dataset.pid)}"]`);
+            if (!count) return;
+            const total = track.children.length;
+            const idx = Math.min(total - 1, Math.round(track.scrollLeft / track.clientWidth));
+            count.textContent = `${idx + 1} / ${total}`;
+        }, true);
         $('pledge-submit').addEventListener('click', submitPledge);
 
         async function load() {
