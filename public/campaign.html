@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,14 +10,21 @@
 </head>
 <!-- 单屏布局：桌面端（lg）整页不滚动，标题/指引/表单/产品卡一屏放下；
      产品极多时仅卡片区内滚动；手机端退化为自然滚动保证可用。 -->
+
 <body class="bg-gray-100 lg:h-screen lg:overflow-hidden flex flex-col">
     <header class="bg-white border-b border-gray-200 shrink-0">
         <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-            <a href="/" class="text-sm text-gray-400 hover:text-gray-600 whitespace-nowrap">&larr; All</a>
-            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传；当前活动类型高亮 -->
-            <nav class="flex items-center gap-1 text-sm">
-                <a id="nav-crowdfund" href="/crowd" class="px-3 py-1 rounded-full text-gray-400 hover:text-gray-600">Group Pre-order</a>
-                <a id="nav-flashsale" href="/flash" class="px-3 py-1 rounded-full text-gray-400 hover:text-gray-600">Limited Edition</a>
+            <a href="/"
+                class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-gray-800 whitespace-nowrap">&larr;
+                All Campaigns</a>
+            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传；颜色按类型区分（蓝=众筹/橙=限量），当前页实心高亮 -->
+            <nav class="flex items-center gap-2 text-sm">
+                <a id="nav-crowdfund" href="/crowd"
+                    class="px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 whitespace-nowrap">Group
+                    Pre-order</a>
+                <a id="nav-flashsale" href="/flash"
+                    class="px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 whitespace-nowrap">Limited
+                    Edition</a>
             </nav>
             <span id="ref-badge" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
         </div>
@@ -29,55 +37,68 @@
             <!-- 标题行：徽章 + 标题 + 日期一行放平，压缩纵向空间 -->
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 shrink-0">
                 <span id="type-badge"></span>
-                <span id="ended-badge" class="hidden px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>
+                <span id="ended-badge"
+                    class="hidden px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>
                 <h1 id="title" class="text-lg font-bold text-gray-800"></h1>
                 <span id="dates" class="text-xs text-gray-400"></span>
             </div>
             <p id="subtitle" class="text-xs text-gray-500 mb-2 shrink-0"></p>
 
             <!-- 角色指引：压成一行小字，客户一眼知道怎么买（按活动类型显示其一） -->
-            <p id="guide-crowdfund" class="hidden text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded px-3 py-1.5 mb-2 shrink-0">
+            <p id="guide-crowdfund"
+                class="hidden text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded px-3 py-1.5 mb-2 shrink-0">
                 <span class="font-bold">How it works:</span>
-                enter your email and quantities below - production starts when the goal is reached - your sales rep will contact you. Your rep can also submit this form for you.
+                enter your email and quantities below - production starts when the goal is reached - your sales rep will
+                contact you. Your rep can also submit this form for you.
             </p>
-            <p id="guide-flashsale" class="hidden text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-3 py-1.5 mb-2 shrink-0">
+            <p id="guide-flashsale"
+                class="hidden text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-3 py-1.5 mb-2 shrink-0">
                 <span class="font-bold">How to order:</span>
-                contact your sales representative to secure stock - limited quantities, deducted in real time, first come first served.
+                contact your sales representative to secure stock - limited quantities, deducted in real time, first
+                come first served.
             </p>
 
             <!-- 众筹表单：邮箱 + 提交一行 -->
             <div id="pledge-panel" class="hidden shrink-0 mb-3">
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch">
                     <input id="pledge-email" type="email" placeholder="Your email address"
-                           class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400">
-                    <button id="pledge-submit" class="px-6 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap">
+                        class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    <button id="pledge-submit"
+                        class="px-6 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap">
                         Submit Reservation
                     </button>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">No payment now. Resubmitting with the same email updates your quantities.</p>
+                <p class="text-xs text-gray-400 mt-1">No payment now. Resubmitting with the same email updates your
+                    quantities.</p>
             </div>
 
             <!-- 抢购表单：业务员身份一行（密码即身份） -->
             <div id="order-panel" class="hidden shrink-0 mb-3">
                 <div class="flex flex-col sm:flex-row gap-2 items-stretch">
-                    <span class="text-xs text-gray-500 self-center whitespace-nowrap font-semibold">For sales reps:</span>
+                    <span class="text-xs text-gray-500 self-center whitespace-nowrap font-semibold">For sales
+                        reps:</span>
                     <select id="order-salesperson"
-                            class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                        class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
                     <input id="order-password" type="password" placeholder="Your password"
-                           class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                        class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
                 </div>
-                <p class="text-xs text-gray-400 mt-1">Customers: please contact your sales rep to place orders on your behalf.</p>
+                <p class="text-xs text-gray-400 mt-1">Customers: please contact your sales rep to place orders on your
+                    behalf.</p>
             </div>
 
             <!-- 产品区：占满剩余高度；卡片紧凑化（小图 + 关键数字），超出仅此区内滚动 -->
-            <div id="products" class="flex-1 lg:overflow-y-auto grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 content-start pb-3"></div>
+            <div id="products"
+                class="flex-1 lg:overflow-y-auto grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 content-start pb-3">
+            </div>
         </div>
 
         <div id="error" class="hidden text-center text-red-500 py-20 m-auto"></div>
     </main>
 
     <!-- 轻提示 -->
-    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50"></div>
+    <div id="toast"
+        class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50">
+    </div>
 
     <script>
         // 活动页：?id=活动ID [&ref=业务员码]。按活动类型渲染众筹或抢购形态。
@@ -154,14 +175,16 @@
         function render() {
             const c = CAMPAIGN;
             document.title = c.title;
-            // 互跳导航：带上当前 ref，高亮当前活动类型
+            // 互跳导航：带上当前 ref；颜色按类型区分，当前页实心高亮、另一页浅色可点
             const withRef = (path) => (ref ? `${path}?ref=${encodeURIComponent(ref)}` : path);
-            const navActive = 'px-3 py-1 rounded-full font-semibold bg-gray-800 text-white';
-            const navIdle = 'px-3 py-1 rounded-full text-gray-400 hover:text-gray-600';
+            const navOnCrowd = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-600 text-white whitespace-nowrap';
+            const navOffCrowd = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 whitespace-nowrap';
+            const navOnFlash = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-500 text-white whitespace-nowrap';
+            const navOffFlash = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 whitespace-nowrap';
             $('nav-crowdfund').href = withRef('/crowd');
             $('nav-flashsale').href = withRef('/flash');
-            $('nav-crowdfund').className = c.type === 'crowdfund' ? navActive : navIdle;
-            $('nav-flashsale').className = c.type === 'flashsale' ? navActive : navIdle;
+            $('nav-crowdfund').className = c.type === 'crowdfund' ? navOnCrowd : navOffCrowd;
+            $('nav-flashsale').className = c.type === 'flashsale' ? navOnFlash : navOffFlash;
             $('title').textContent = c.title;
             $('subtitle').textContent = c.subtitle || '';
             $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';
@@ -224,7 +247,7 @@
                 if (!res.ok) {
                     const msg = data.error === 'qty_too_large' ? 'Quantity is too large - please double check.'
                         : data.error === 'invalid_email' ? 'Please enter a valid email address.'
-                        : `Submission failed (${data.error || res.status}).`;
+                            : `Submission failed (${data.error || res.status}).`;
                     return toast(msg, false);
                 }
                 // 用服务端返回的最新合计刷新进度条
@@ -311,4 +334,5 @@
         load();
     </script>
 </body>
+
 </html>
