@@ -47,6 +47,17 @@ console.log(`== 冒烟测试 ${BASE} ==`);
   check('GET tailwind.css 200', r4.status === 200, `status=${r4.status}`);
 }
 
+// ---------- 短入口（/flash 与 /crowd 永久链接，302 到当前活动并透传 ref） ----------
+{
+  // fetch 默认跟随重定向，用最终 URL 验证跳转目标
+  const f = await fetch(`${BASE}/flash?ref=anna`);
+  check('/flash?ref=anna 落到抢购活动页且带 ref', f.status === 200 && f.url.includes('/campaign?') && f.url.includes(`id=${FLASH}`) && f.url.includes('ref=anna'), f.url);
+  const c = await fetch(`${BASE}/crowd?ref=bob`);
+  check('/crowd?ref=bob 落到众筹活动页且带 ref', c.status === 200 && c.url.includes(`id=${CROWD}`) && c.url.includes('ref=bob'), c.url);
+  const bare = await fetch(`${BASE}/flash`);
+  check('/flash 无 ref 也能落到活动页（不带 ref 参数）', bare.status === 200 && bare.url.includes(`id=${FLASH}`) && !bare.url.includes('ref='), bare.url);
+}
+
 // ---------- 活动读取 ----------
 {
   const r = await req('/api/campaigns');

@@ -11,9 +11,14 @@
 
 <body class="bg-gray-100 min-h-screen">
     <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-            <a href="javascript:history.back()" class="text-sm text-gray-400 hover:text-gray-600">&larr; Back</a>
-            <span id="ref-badge" class="hidden text-xs text-gray-400"></span>
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <a href="/" class="text-sm text-gray-400 hover:text-gray-600 whitespace-nowrap">&larr; All</a>
+            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传；当前活动类型高亮 -->
+            <nav class="flex items-center gap-1 text-sm">
+                <a id="nav-crowdfund" href="/crowd" class="px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600">Group Buy</a>
+                <a id="nav-flashsale" href="/flash" class="px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600">Flash Sale</a>
+            </nav>
+            <span id="ref-badge" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
         </div>
     </header>
 
@@ -146,6 +151,14 @@
         function render() {
             const c = CAMPAIGN;
             document.title = c.title;
+            // 互跳导航：带上当前 ref，高亮当前活动类型
+            const withRef = (path) => (ref ? `${path}?ref=${encodeURIComponent(ref)}` : path);
+            const navActive = 'px-3 py-1.5 rounded-full font-semibold bg-gray-800 text-white';
+            const navIdle = 'px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600';
+            $('nav-crowdfund').href = withRef('/crowd');
+            $('nav-flashsale').href = withRef('/flash');
+            $('nav-crowdfund').className = c.type === 'crowdfund' ? navActive : navIdle;
+            $('nav-flashsale').className = c.type === 'flashsale' ? navActive : navIdle;
             $('title').textContent = c.title;
             $('subtitle').textContent = c.subtitle || '';
             $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';

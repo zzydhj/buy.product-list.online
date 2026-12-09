@@ -8,7 +8,9 @@ Cloudflare Pages（静态页 + Functions API）+ D1（SQLite），与 product-li
 - **众筹**：按型号设目标数量，客户通过业务员专属链接提交「邮箱 + 数量」，累计冲目标，达标排产。
   同一邮箱重复提交覆盖数量；归属按首次 ref 锁定。
 - **抢购**：预设库存，业务员选自己名字 + 专属密码代客户下单，库存原子扣减，扣完即止。
-- **业务员归属**：专属链接 `https://域名/?ref=业务员码`，首页 → 活动页自动透传。
+- **业务员归属**：专属链接 `https://域名/flash?ref=业务员码`（抢购）或 `https://域名/crowd?ref=业务员码`（众筹）。
+  短入口是**永久链接**：服务端自动 302 到当前进行中的对应类型活动，换活动/开新一期不用换链接；
+  活动页顶部有 Group Buy / Flash Sale 互跳导航（ref 自动透传），客户发一个链接两类活动都能逛。
 
 ## 目录结构
 
@@ -19,8 +21,10 @@ public/            静态页面（CF Pages 输出目录）
   admin.html       管理页（老板密码：汇总矩阵、明细、CSV 导出）
   assets/          tailwind.css（构建产物）、favicon.svg
 functions/         Pages Functions（服务端 API）
-  _shared.js       共享工具（不路由）：config 读取、SHA-256、限流
+  _shared.js       共享工具（不路由）：config 读取、SHA-256、限流、短入口重定向
   _stats.js        实时数字聚合（不路由）
+  flash.js         GET /flash 短入口：302 到当前抢购活动（透传 ref）
+  crowd.js         GET /crowd 短入口：302 到当前众筹活动（透传 ref）
   api/campaigns.js       GET 活动列表
   api/campaigns/[id].js  GET 活动详情 + 实时数字 + 业务员名单
   api/pledge.js          POST 众筹提交
@@ -31,7 +35,7 @@ data/config.json   活动与人员配置（唯一手工数据文件）
 schema.sql         D1 建表
 tools/hash.mjs     密码哈希生成
 tools/seed.mjs     生成 seed.sql（建表 + 抢购库存初始化，幂等）
-tools/smoke.mjs    全链路冒烟测试（32 项断言，含并发防超卖压测）
+tools/smoke.mjs    全链路冒烟测试（35 项断言，含并发防超卖压测与短入口跳转）
 ```
 
 ## 本地开发
@@ -72,7 +76,8 @@ node tools/smoke.mjs                                               # 冒烟测�
   node tools/hash.mjs "新密码"        # 得到 SHA-256
   ```
   把 code / name / passwordSha256 写进 config.json 的 `salespeople`，git push。明文密码不进仓库。
-- **业务员专属链接**：`https://buy.product-list.online/?ref=code`
+- **业务员专属链接**：抢购发 `https://buy.product-list.online/flash?ref=code`，
+  众筹发 `https://buy.product-list.online/crowd?ref=code`（短入口永久有效，自动跳到当前活动）
 - **看数据 / 导 CSV**：`/admin.html`，老板密码登录（演示密码见下，上线前务必更换）。
 
 ## 演示账号（上线前必须更换）
