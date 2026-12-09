@@ -146,8 +146,9 @@
 
         // ---------- 渲染 ----------
 
-        // 产品媒体轮播：横向 scroll-snap 滑动（触屏/箭头），图片可点击放大，视频卡内直接播。
-        // 图区固定正方形（aspect-square）：竖构图产品图按最大尺寸完整展示，不再被压成小条。
+        // 产品媒体轮播：显式点击切换（不用 scroll-snap：懒加载/尺寸变化会触发它自动回弹闪烁）。
+        // 卡片稳定显示当前一张图，点箭头才切换；箭头兼作「还有多角度图」的提示；手机保留左右滑手势。
+        // 图区固定正方形（aspect-square）：竖构图产品图按最大尺寸完整展示。
         // media 来自 API：主图永远第一位；无后台媒体时即只有主图，箭头/计数自动隐藏。
         const zoomIcon = '<svg class="w-3.5 h-3.5 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v6m3-3H7"/></svg>';
         function mediaList(p) {
@@ -156,24 +157,21 @@
         function mediaCarousel(p) {
             const items = mediaList(p);
             const many = items.length > 1;
-            const slides = items.map((m, i) => m.kind === 'video'
-                ? `<div class="relative w-full h-full shrink-0 snap-center bg-black">
-                       <video class="w-full h-full object-contain" controls preload="metadata" src="${esc(m.url)}"></video>
-                       <button class="video-zoom absolute top-1 right-1 w-6 h-6 rounded bg-gray-900/60 text-white hover:bg-gray-900/85" data-pid="${esc(p.id)}" data-idx="${i}" aria-label="Enlarge video">${zoomIcon}</button>
-                   </div>`
-                : `<div class="w-full h-full shrink-0 snap-center">
-                       <img src="${esc(m.url)}" alt="${esc(p.name)}" loading="lazy"
-                            class="w-full h-full object-contain cursor-zoom-in zoomable" data-pid="${esc(p.id)}" data-idx="${i}">
-                   </div>`).join('');
+            const slides = items.map((m, i) => {
+                const inner = m.kind === 'video'
+                    ? `<video class="w-full h-full object-contain bg-black" controls preload="metadata" src="${esc(m.url)}"></video>
+                       <button class="video-zoom absolute top-2 right-2 w-7 h-7 rounded bg-gray-900/60 text-white hover:bg-gray-900/85" data-pid="${esc(p.id)}" data-idx="${i}" aria-label="Enlarge video">${zoomIcon}</button>`
+                    : `<img src="${esc(m.url)}" alt="${esc(p.name)}" loading="lazy"
+                           class="w-full h-full object-contain cursor-zoom-in zoomable" data-pid="${esc(p.id)}" data-idx="${i}">`;
+                return `<div class="media-slide absolute inset-0 ${i === 0 ? '' : 'hidden'}">${inner}</div>`;
+            }).join('');
             return `
-                <div class="relative">
-                    <div class="media-track flex overflow-x-auto snap-x snap-mandatory scroll-smooth rounded bg-white aspect-square w-full" data-pid="${esc(p.id)}" style="scrollbar-width:none;-ms-overflow-style:none">
-                        ${slides}
-                    </div>
+                <div class="media-box relative aspect-square w-full bg-white rounded overflow-hidden" data-pid="${esc(p.id)}" data-idx="0">
+                    ${slides}
                     ${many ? `
-                    <button class="media-prev absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/85 shadow text-gray-700 font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Previous image">&#8249;</button>
-                    <button class="media-next absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/85 shadow text-gray-700 font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Next image">&#8250;</button>
-                    <span class="media-count absolute bottom-1 right-1 bg-gray-900/60 text-white text-[10px] px-1.5 py-0.5 rounded" data-pid="${esc(p.id)}">1 / ${items.length}</span>` : ''}
+                    <button class="media-prev absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow-md text-gray-700 text-lg font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Previous image">&#8249;</button>
+                    <button class="media-next absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 shadow-md text-gray-700 text-lg font-bold leading-none hover:bg-white" data-pid="${esc(p.id)}" aria-label="Next image">&#8250;</button>
+                    <span class="media-count absolute bottom-2 right-2 bg-gray-900/60 text-white text-xs px-2 py-0.5 rounded-full">1 / ${items.length}</span>` : ''}
                 </div>`;
         }
 
@@ -354,9 +352,21 @@
 
         // ---------- 轮播交互与放大查看 ----------
 
-        function scrollTrack(pid, dir) {
-            const track = document.querySelector(`.media-track[data-pid="${CSS.escape(pid)}"]`);
-            if (track) track.scrollBy({ left: dir * track.clientWidth, behavior: 'smooth' });
+        // 点击切换：当前索引记在卡片 DOM 的 data-idx 上（render 重建 DOM 即自然复位）。
+        // 切走时暂停旧视频，避免后台继续出声。
+        function stepSlide(pid, dir) {
+            const box = document.querySelector(`.media-box[data-pid="${CSS.escape(pid)}"]`);
+            if (!box) return;
+            const slides = box.querySelectorAll('.media-slide');
+            if (slides.length < 2) return;
+            const cur = parseInt(box.dataset.idx || '0', 10);
+            const next = (cur + dir + slides.length) % slides.length;
+            slides[cur].classList.add('hidden');
+            slides[cur].querySelectorAll('video').forEach((v) => v.pause());
+            slides[next].classList.remove('hidden');
+            box.dataset.idx = String(next);
+            const count = box.querySelector('.media-count');
+            if (count) count.textContent = `${next + 1} / ${slides.length}`;
         }
 
         let LB = null; // { items, idx, name }
@@ -409,22 +419,27 @@
             const zoom = e.target.closest('.zoomable, .video-zoom');
             if (zoom) return openLightbox(zoom.dataset.pid, parseInt(zoom.dataset.idx, 10));
             const prev = e.target.closest('.media-prev');
-            if (prev) return scrollTrack(prev.dataset.pid, -1);
+            if (prev) return stepSlide(prev.dataset.pid, -1);
             const next = e.target.closest('.media-next');
-            if (next) return scrollTrack(next.dataset.pid, 1);
+            if (next) return stepSlide(next.dataset.pid, 1);
             const btn = e.target.closest('.order-btn');
             if (btn) submitOrder(btn.dataset.pid, btn);
         });
-        // 滑动时更新计数角标（scroll 不冒泡，用捕获阶段委托）
-        document.addEventListener('scroll', (e) => {
-            const track = e.target && e.target.closest ? e.target.closest('.media-track') : null;
-            if (!track || !track.clientWidth) return;
-            const count = document.querySelector(`.media-count[data-pid="${CSS.escape(track.dataset.pid)}"]`);
-            if (!count) return;
-            const total = track.children.length;
-            const idx = Math.min(total - 1, Math.round(track.scrollLeft / track.clientWidth));
-            count.textContent = `${idx + 1} / ${total}`;
-        }, true);
+        // 手机左右滑手势：JS 计算滑动距离切换（不依赖滚动容器，无回弹闪烁）
+        let touchStartX = null;
+        document.addEventListener('touchstart', (e) => {
+            const box = e.target.closest && e.target.closest('.media-box');
+            if (box) touchStartX = e.touches[0].clientX;
+        }, { passive: true });
+        document.addEventListener('touchend', (e) => {
+            if (touchStartX === null) return;
+            const box = e.target.closest && e.target.closest('.media-box');
+            if (box) {
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                if (Math.abs(dx) > 40) stepSlide(box.dataset.pid, dx < 0 ? 1 : -1);
+            }
+            touchStartX = null;
+        }, { passive: true });
         $('pledge-submit').addEventListener('click', submitPledge);
 
         async function load() {
