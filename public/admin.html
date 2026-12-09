@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - Product Campaigns</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+            <h1 class="text-xl font-bold text-gray-800">Campaign Admin</h1>
+            <div class="flex items-center gap-4">
+                <a href="/" class="text-sm text-gray-400 hover:text-gray-600">Public site</a>
+                <button id="logout" class="hidden text-sm text-red-400 hover:text-red-600">Sign out</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6">
+        <!-- 登录 -->
+        <div id="login" class="max-w-sm mx-auto bg-white rounded-lg border border-gray-200 p-6 mt-16">
+            <h2 class="text-sm font-bold text-gray-700 mb-3">Owner password</h2>
+            <input id="admin-password" type="password" placeholder="Password"
+                class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <button id="login-btn"
+                class="w-full mt-3 px-4 py-2 bg-gray-800 text-white text-sm font-semibold rounded hover:bg-gray-700">Sign
+                in</button>
+            <p id="login-error" class="hidden text-xs text-red-500 mt-2">Wrong password.</p>
+        </div>
+
+        <!-- 数据面板 -->
+        <div id="panel" class="hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
+                <select id="campaign-filter" class="border border-gray-300 rounded px-3 py-2 text-sm bg-white"></select>
+                <div class="flex gap-2 ml-auto">
+                    <button id="export-pledges"
+                        class="px-4 py-2 bg-white border border-gray-300 rounded text-sm hover:bg-gray-50">Export
+                        pledges CSV</button>
+                    <button id="export-orders"
+                        class="px-4 py-2 bg-white border border-gray-300 rounded text-sm hover:bg-gray-50">Export orders
+                        CSV</button>
+                </div>
+            </div>
+
+            <div class="flex gap-2 mb-4">
+                <button id="tab-crowdfund"
+                    class="px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-gray-200 bg-white text-gray-800">Group
+                    Buy</button>
+                <button id="tab-flashsale"
+                    class="px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-transparent text-gray-400">Flash
+                    Sale</button>
+            </div>
+
+            <!-- 汇总矩阵 + 明细表 由 JS 渲染 -->
+            <div id="summary" class="bg-white rounded-lg border border-gray-200 p-5 mb-6 overflow-x-auto"></div>
+            <div id="detail" class="bg-white rounded-lg border border-gray-200 p-5 overflow-x-auto"></div>
+        </div>
+    </main>
+
+    <div id="toast"
+        class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50">
+    </div>
+
+    <script>
+        // 管理页：老板密码登录（sessionStorage 记住，仅本标签页会话）。
+        // API 只给原始明细，汇总矩阵（型号 x 业务员）在前端计算，口径与页面展示一致。
+        const $ = (id) => document.getElementById(id);
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+        const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        let DATA = null;          // /api/admin/entries 原始返回
+        let TAB = 'crowdfund';    // 当前 tab
+        let PASSWORD = sessionStorage.getItem('admin_password') || '';
+
+        function toast(msg, ok = true) {
+            const el = $('toast');
+            el.textContent = msg;
+            el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50 ${ok ? 'bg-gray-800' : 'bg-red-600'}`;
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+            el.classList.remove('hidden');
+        }
+
+        const headers = () => ({ 'x-admin-password': PASSWORD });
+        const personName = (code) => (DATA.salespeople.find((s) => s.code === code) || {}).name || (code || '(direct)');
+
+        function selectedCampaignId() {
+            return $('campaign-filter').value; // '' = 全部
+        }
+
+        function campaignsOfType(type) {
+            return DATA.campaigns.filter((c) => c.type === type && (!selectedCampaignId() || c.id === selectedCampaignId()));
+        }
+
+        // ---------- 汇总矩阵 ----------
+
+        function matrixCrowdfund() {
+            const codes = ['', ...DATA.salespeople.map((s) => s.code)]; // '' 列 = 客户直接访问
+            let html = '<table class="w-full text-sm"><thead><tr class="text-left text-xs text-gray-400 border-b border-gray-200">'
+                + '<th class="py-2 pr-4">Product</th>'
+                + codes.map((c) => `<th class="py-2 pr-4 text-right">${esc(c ? personName(c) : '(direct)')}</th>`).join('')
+                + '<th class="py-2 pr-4 text-right font-bold">Total</th><th class="py-2 text-right">Target</th></tr></thead><tbody>';
+            for (const camp of campaignsOfType('crowdfund')) {
+                for (const p of camp.products) {
+                    const byCode = {};
+                    let total = 0;
+                    for (const row of DATA.pledges) {
+                        if (row.campaign_id !== camp.id) continue;
+                        let items; try { items = JSON.parse(row.items); } catch { continue; }
+                        const q = items[p.id];
+                        if (Number.isInteger(q) && q > 0) {
+                            byCode[row.ref] = (byCode[row.ref] || 0) + q;
+                            total += q;
+                        }
+                    }
+                    const reached = total >= p.target;
+                    html += `<tr class="border-b border-gray-100"><td class="py-2 pr-4 font-semibold text-gray-700">${esc(p.name)} <span class="text-xs text-gray-300">${esc(camp.id)}</span></td>`
+                        + codes.map((c) => `<td class="py-2 pr-4 text-right text-gray-600">${byCode[c] ? fmt(byCode[c]) : '-'}</td>`).join('')
+                        + `<td class="py-2 pr-4 text-right font-bold ${reached ? 'text-green-600' : 'text-gray-800'}">${fmt(total)}${reached ? ' ✓' : ''}</td>`
+                        + `<td class="py-2 text-right text-gray-400">${fmt(p.target)}</td></tr>`;
+                }
+            }
+            return html + '</tbody></table>';
+        }
+
+        function matrixFlashsale() {
+            const codes = DATA.salespeople.map((s) => s.code);
+            let html = '<table class="w-full text-sm"><thead><tr class="text-left text-xs text-gray-400 border-b border-gray-200">'
+                + '<th class="py-2 pr-4">Product</th>'
+                + codes.map((c) => `<th class="py-2 pr-4 text-right">${esc(personName(c))}</th>`).join('')
+                + '<th class="py-2 pr-4 text-right font-bold">Sold</th><th class="py-2 pr-4 text-right">Stock</th><th class="py-2 text-right">Remaining</th></tr></thead><tbody>';
+            for (const camp of campaignsOfType('flashsale')) {
+                for (const p of camp.products) {
+                    const byCode = {};
+                    let sold = 0;
+                    for (const o of DATA.orders) {
+                        if (o.campaign_id !== camp.id || o.product_id !== p.id) continue;
+                        byCode[o.salesperson] = (byCode[o.salesperson] || 0) + o.qty;
+                        sold += o.qty;
+                    }
+                    const stockRow = DATA.stock.find((s) => s.campaign_id === camp.id && s.product_id === p.id);
+                    const total = stockRow ? stockRow.total : p.stock;
+                    const remaining = stockRow ? stockRow.remaining : p.stock;
+                    html += `<tr class="border-b border-gray-100"><td class="py-2 pr-4 font-semibold text-gray-700">${esc(p.name)} <span class="text-xs text-gray-300">${esc(camp.id)}</span></td>`
+                        + codes.map((c) => `<td class="py-2 pr-4 text-right text-gray-600">${byCode[c] ? fmt(byCode[c]) : '-'}</td>`).join('')
+                        + `<td class="py-2 pr-4 text-right font-bold text-gray-800">${fmt(sold)}</td>`
+                        + `<td class="py-2 pr-4 text-right text-gray-400">${fmt(total)}</td>`
+                        + `<td class="py-2 text-right font-semibold ${remaining <= 0 ? 'text-red-500' : 'text-orange-500'}">${fmt(remaining)}</td></tr>`;
+                }
+            }
+            return html + '</tbody></table>';
+        }
+
+        // ---------- 明细表 ----------
+
+        function detailTable() {
+            if (TAB === 'crowdfund') {
+                const rows = DATA.pledges.filter((r) => !selectedCampaignId() || r.campaign_id === selectedCampaignId());
+                let html = `<h3 class="text-sm font-bold text-gray-700 mb-3">Pledge entries (${rows.length})</h3>`
+                    + '<table class="w-full text-sm"><thead><tr class="text-left text-xs text-gray-400 border-b border-gray-200">'
+                    + '<th class="py-2 pr-4">Email</th><th class="py-2 pr-4">Salesperson</th><th class="py-2 pr-4">Items</th><th class="py-2 pr-4">Campaign</th><th class="py-2 pr-4">Created</th><th class="py-2">Updated</th></tr></thead><tbody>';
+                for (const r of rows) {
+                    let items = r.items;
+                    try { items = Object.entries(JSON.parse(r.items)).map(([k, v]) => `${k}: ${fmt(v)}`).join('; '); } catch { /* 原样展示 */ }
+                    html += `<tr class="border-b border-gray-100"><td class="py-2 pr-4 text-gray-700">${esc(r.email)}</td>`
+                        + `<td class="py-2 pr-4 text-gray-600">${esc(personName(r.ref))}</td>`
+                        + `<td class="py-2 pr-4 text-gray-600">${esc(items)}</td>`
+                        + `<td class="py-2 pr-4 text-gray-400 text-xs">${esc(r.campaign_id)}</td>`
+                        + `<td class="py-2 pr-4 text-gray-400 text-xs">${esc(r.created_at)}</td>`
+                        + `<td class="py-2 text-gray-400 text-xs">${esc(r.updated_at || '')}</td></tr>`;
+                }
+                return html + '</tbody></table>';
+            }
+            const rows = DATA.orders.filter((r) => !selectedCampaignId() || r.campaign_id === selectedCampaignId());
+            let html = `<h3 class="text-sm font-bold text-gray-700 mb-3">Order entries (${rows.length})</h3>`
+                + '<table class="w-full text-sm"><thead><tr class="text-left text-xs text-gray-400 border-b border-gray-200">'
+                + '<th class="py-2 pr-4">Product</th><th class="py-2 pr-4">Qty</th><th class="py-2 pr-4">Salesperson</th><th class="py-2 pr-4">Campaign</th><th class="py-2">Time</th></tr></thead><tbody>';
+            for (const r of rows) {
+                html += `<tr class="border-b border-gray-100"><td class="py-2 pr-4 font-semibold text-gray-700">${esc(r.product_id)}</td>`
+                    + `<td class="py-2 pr-4 text-gray-800 font-bold">${fmt(r.qty)}</td>`
+                    + `<td class="py-2 pr-4 text-gray-600">${esc(personName(r.salesperson))}</td>`
+                    + `<td class="py-2 pr-4 text-gray-400 text-xs">${esc(r.campaign_id)}</td>`
+                    + `<td class="py-2 text-gray-400 text-xs">${esc(r.created_at)}</td></tr>`;
+            }
+            return html + '</tbody></table>';
+        }
+
+        function renderPanel() {
+            $('summary').innerHTML = TAB === 'crowdfund' ? matrixCrowdfund() : matrixFlashsale();
+            $('detail').innerHTML = detailTable();
+            const on = 'px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-gray-200 bg-white text-gray-800';
+            const off = 'px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-transparent text-gray-400';
+            $('tab-crowdfund').className = TAB === 'crowdfund' ? on : off;
+            $('tab-flashsale').className = TAB === 'flashsale' ? on : off;
+        }
+
+        // ---------- 数据加载与登录 ----------
+
+        async function loadData() {
+            const res = await fetch('/api/admin/entries', { headers: headers() });
+            if (res.status === 401) {
+                sessionStorage.removeItem('admin_password');
+                PASSWORD = '';
+                $('panel').classList.add('hidden');
+                $('login').classList.remove('hidden');
+                $('login-error').classList.remove('hidden');
+                return;
+            }
+            DATA = await res.json();
+            const filter = $('campaign-filter');
+            const keep = filter.value;
+            filter.innerHTML = '<option value="">All campaigns</option>'
+                + DATA.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.title)} (${c.type === 'crowdfund' ? 'Group Buy' : 'Flash Sale'})</option>`).join('');
+            if (keep) filter.value = keep;
+            $('login').classList.add('hidden');
+            $('panel').classList.remove('hidden');
+            $('logout').classList.remove('hidden');
+            renderPanel();
+        }
+
+        async function exportCsv(type) {
+            const camp = selectedCampaignId();
+            const url = `/api/admin/export?type=${type}${camp ? `&campaign=${encodeURIComponent(camp)}` : ''}`;
+            try {
+                const res = await fetch(url, { headers: headers() });
+                if (!res.ok) return toast('Export failed (wrong password?).', false);
+                const blob = await res.blob();
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${type}${camp ? '-' + camp : ''}.csv`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            } catch {
+                toast('Export failed (network).', false);
+            }
+        }
+
+        $('login-btn').addEventListener('click', async () => {
+            PASSWORD = $('admin-password').value;
+            $('login-error').classList.add('hidden');
+            await loadData();
+            if (PASSWORD) sessionStorage.setItem('admin_password', PASSWORD);
+        });
+        $('admin-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('login-btn').click(); });
+        $('logout').addEventListener('click', () => {
+            sessionStorage.removeItem('admin_password');
+            location.reload();
+        });
+        $('campaign-filter').addEventListener('change', renderPanel);
+        $('tab-crowdfund').addEventListener('click', () => { TAB = 'crowdfund'; renderPanel(); });
+        $('tab-flashsale').addEventListener('click', () => { TAB = 'flashsale'; renderPanel(); });
+        $('export-pledges').addEventListener('click', () => exportCsv('pledges'));
+        $('export-orders').addEventListener('click', () => exportCsv('orders'));
+
+        if (PASSWORD) loadData();
+    </script>
+</body>
+
+</html>

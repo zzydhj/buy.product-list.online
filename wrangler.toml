@@ -1,0 +1,11 @@
+# Cloudflare Pages 项目配置（本地开发用 wrangler pages dev）。
+# database_id 在 Cloudflare 控制台创建 D1 数据库后回填（本地开发用占位符即可，
+# wrangler 本地模式使用 .wrangler/state 下的模拟 SQLite，不连远端）。
+name = "buy-product-list-online"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "crowd-db"
+database_id = "PLACEHOLDER-REPLACE-AFTER-CF-D1-CREATED"

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Campaign</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+            <a href="javascript:history.back()" class="text-sm text-gray-400 hover:text-gray-600">&larr; Back</a>
+            <span id="ref-badge" class="hidden text-xs text-gray-400"></span>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6">
+        <div id="loading" class="text-center text-gray-400 py-20">Loading...</div>
+
+        <div id="content" class="hidden">
+            <div class="mb-6">
+                <div id="badges" class="flex items-center gap-2 mb-2"></div>
+                <h1 id="title" class="text-2xl font-bold text-gray-800"></h1>
+                <p id="subtitle" class="text-sm text-gray-500 mt-1"></p>
+                <p id="dates" class="text-xs text-gray-400 mt-1"></p>
+            </div>
+
+            <!-- 众筹表单：邮箱（整个活动一次提交，数量按型号填） -->
+            <div id="pledge-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
+                <h2 class="text-sm font-bold text-gray-700 mb-3">Reserve your quantity</h2>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input id="pledge-email" type="email" placeholder="Your email address"
+                        class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    <button id="pledge-submit"
+                        class="px-6 py-2 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                        Submit Reservation
+                    </button>
+                </div>
+                <p class="text-xs text-gray-400 mt-2">
+                    No payment now. We contact you by email when the goal is reached.
+                    Resubmitting with the same email updates your quantities.
+                </p>
+            </div>
+
+            <!-- 抢购表单：业务员身份（sessionStorage 记住，密码即身份） -->
+            <div id="order-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
+                <h2 class="text-sm font-bold text-gray-700 mb-3">Salesperson sign-in</h2>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <select id="order-salesperson"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                    <input id="order-password" type="password" placeholder="Your password"
+                        class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                </div>
+                <p class="text-xs text-gray-400 mt-2">
+                    Place orders on behalf of your customers after they confirm quantities with you.
+                </p>
+            </div>
+
+            <div id="products" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+        </div>
+
+        <div id="error" class="hidden text-center text-red-500 py-20"></div>
+    </main>
+
+    <!-- 轻提示 -->
+    <div id="toast"
+        class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50">
+    </div>
+
+    <script>
+        // 活动页：?id=活动ID [&ref=业务员码]。按活动类型渲染众筹或抢购形态。
+        // 众筹：整页一个表单（邮箱 + 每型号数量）；抢购：每卡片数量 + Order 按钮，业务员身份共享。
+        const params = new URLSearchParams(location.search);
+        const campaignId = params.get('id') || '';
+        const ref = params.get('ref') || '';
+
+        let CAMPAIGN = null;
+        let SALESPEOPLE = [];
+
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+        const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const $ = (id) => document.getElementById(id);
+
+        function toast(msg, ok = true) {
+            const el = $('toast');
+            el.textContent = msg;
+            el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50 ${ok ? 'bg-gray-800' : 'bg-red-600'}`;
+            clearTimeout(el._t);
+            el._t = setTimeout(() => el.classList.add('hidden'), 3500);
+            el.classList.remove('hidden');
+        }
+
+        // ---------- 渲染 ----------
+
+        function productCardCrowdfund(p) {
+            const pct = p.target ? Math.min(100, Math.round((p.pledged / p.target) * 100)) : 0;
+            const reached = p.pledged >= p.target;
+            return `
+                <div class="bg-white rounded-lg border border-gray-200 p-4 flex flex-col">
+                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full aspect-square object-cover rounded bg-gray-50 border border-gray-100">
+                    <h3 class="text-sm font-bold text-gray-700 mt-3 text-center break-all">${esc(p.name)}</h3>
+                    <div class="mt-2">
+                        <div class="flex justify-between text-xs text-gray-500 mb-1">
+                            <span>${fmt(p.pledged)} reserved</span><span>Goal ${fmt(p.target)}</span>
+                        </div>
+                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="h-full ${reached ? 'bg-green-500' : 'bg-blue-500'} rounded-full" style="width:${pct}%"></div>
+                        </div>
+                        ${reached ? '<p class="text-xs text-green-600 font-semibold mt-1 text-center">Goal reached - production confirmed</p>' : ''}
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-gray-100">
+                        <label class="text-xs text-gray-400 block mb-1">Quantity${p.moq > 1 ? ` (min ${fmt(p.moq)})` : ''}</label>
+                        <input type="number" min="${p.moq || 1}" step="${p.moq || 1}" placeholder="0" data-pid="${esc(p.id)}"
+                               class="pledge-qty w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-100">
+                    </div>
+                </div>`;
+        }
+
+        function productCardFlashsale(p) {
+            const soldOut = p.remaining <= 0;
+            const pct = p.total ? Math.round((p.remaining / p.total) * 100) : 0;
+            return `
+                <div class="bg-white rounded-lg border border-gray-200 p-4 flex flex-col ${soldOut ? 'opacity-60' : ''}">
+                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full aspect-square object-cover rounded bg-gray-50 border border-gray-100">
+                    <h3 class="text-sm font-bold text-gray-700 mt-3 text-center break-all">${esc(p.name)}</h3>
+                    <div class="text-center mt-2">
+                        <span class="text-2xl font-extrabold ${soldOut ? 'text-red-500' : 'text-orange-500'}" data-remaining="${esc(p.id)}">${soldOut ? 'Sold out' : fmt(p.remaining)}</span>
+                        <span class="text-xs text-gray-400 block">of ${fmt(p.total)} left</span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden mt-2">
+                        <div class="h-full bg-orange-500 rounded-full" style="width:${pct}%"></div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-gray-100 flex gap-2">
+                        <input type="number" min="${p.moq || 1}" step="${p.moq || 1}" placeholder="Qty${p.moq > 1 ? ` (min ${fmt(p.moq)})` : ''}" data-pid="${esc(p.id)}"
+                               class="order-qty flex-1 min-w-0 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-gray-100"
+                               ${soldOut ? 'disabled' : ''}>
+                        <button data-pid="${esc(p.id)}" class="order-btn px-4 py-1.5 bg-orange-500 text-white text-sm font-semibold rounded hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                ${soldOut ? 'disabled' : ''}>Order</button>
+                    </div>
+                </div>`;
+        }
+
+        function render() {
+            const c = CAMPAIGN;
+            document.title = c.title;
+            $('title').textContent = c.title;
+            $('subtitle').textContent = c.subtitle || '';
+            $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';
+            $('badges').innerHTML = c.type === 'crowdfund'
+                ? '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700">Group Buy</span>'
+                : '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-700">Flash Sale</span>';
+            if (c.status !== 'active') {
+                $('badges').innerHTML += '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>';
+            }
+
+            const isActive = c.status === 'active';
+            $('products').innerHTML = c.products.map(c.type === 'crowdfund' ? productCardCrowdfund : productCardFlashsale).join('');
+            if (c.type === 'crowdfund') {
+                $('pledge-panel').classList.toggle('hidden', !isActive);
+            } else {
+                $('order-panel').classList.toggle('hidden', !isActive);
+                const sel = $('order-salesperson');
+                sel.innerHTML = SALESPEOPLE.map((s) => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join('');
+                const saved = sessionStorage.getItem('flash_identity');
+                if (saved) {
+                    try {
+                        const { code, password } = JSON.parse(saved);
+                        sel.value = code;
+                        $('order-password').value = password;
+                    } catch { /* 坏值忽略，重新输入即可 */ }
+                }
+            }
+            if (!isActive) {
+                document.querySelectorAll('.pledge-qty, .order-qty').forEach((el) => { el.disabled = true; });
+                document.querySelectorAll('.order-btn').forEach((el) => { el.disabled = true; });
+            }
+            $('loading').classList.add('hidden');
+            $('content').classList.remove('hidden');
+        }
+
+        // ---------- 提交 ----------
+
+        async function submitPledge() {
+            const email = $('pledge-email').value.trim();
+            if (!email) return toast('Please enter your email.', false);
+            const items = {};
+            document.querySelectorAll('.pledge-qty').forEach((el) => {
+                const v = parseInt(el.value, 10);
+                if (Number.isInteger(v) && v > 0) items[el.dataset.pid] = v;
+            });
+            if (!Object.keys(items).length) return toast('Enter a quantity for at least one item.', false);
+
+            const btn = $('pledge-submit');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/pledge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ campaign: CAMPAIGN.id, email, ref, items }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    const msg = data.error === 'qty_too_large' ? 'Quantity is too large - please double check.'
+                        : data.error === 'invalid_email' ? 'Please enter a valid email address.'
+                            : `Submission failed (${data.error || res.status}).`;
+                    return toast(msg, false);
+                }
+                // 用服务端返回的最新合计刷新进度条
+                CAMPAIGN.products.forEach((p) => { p.pledged = data.totals?.[p.id] || 0; });
+                render();
+                const via = ref ? ` via ${(SALESPEOPLE.find((s) => s.code === ref) || {}).name || ref}` : '';
+                toast(`Reservation recorded${via}. You can resubmit to update.`);
+            } catch {
+                toast('Network error, please try again.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function submitOrder(productId, btn) {
+            const qtyEl = document.querySelector(`.order-qty[data-pid="${CSS.escape(productId)}"]`);
+            const qty = parseInt(qtyEl.value, 10);
+            if (!Number.isInteger(qty) || qty <= 0) return toast('Enter a valid quantity.', false);
+            const salesperson = $('order-salesperson').value;
+            const password = $('order-password').value;
+            if (!password) return toast('Enter your password first.', false);
+
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/order', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ campaign: CAMPAIGN.id, product: productId, qty, salesperson, password }),
+                });
+                const data = await res.json();
+                if (res.status === 401) return toast('Wrong salesperson or password.', false);
+                if (res.status === 409) return toast(`Not enough stock - only ${fmt(data.remaining)} left.`, false);
+                if (!res.ok) {
+                    const msg = data.error === 'below_moq' ? `Minimum order is ${fmt(data.moq)}.` : `Order failed (${data.error || res.status}).`;
+                    return toast(msg, false);
+                }
+                sessionStorage.setItem('flash_identity', JSON.stringify({ code: salesperson, password }));
+                // 刷新该型号剩余数（服务端权威值）
+                const p = CAMPAIGN.products.find((x) => x.id === productId);
+                if (p) p.remaining = data.remaining;
+                render();
+                qtyEl.value = '';
+                toast(`Order confirmed: ${fmt(qty)} x ${productId}. Remaining ${fmt(data.remaining)}.`);
+            } catch {
+                toast('Network error, please try again.', false);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ---------- 事件绑定与加载 ----------
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.order-btn');
+            if (btn) submitOrder(btn.dataset.pid, btn);
+        });
+        $('pledge-submit').addEventListener('click', submitPledge);
+
+        async function load() {
+            if (!campaignId) {
+                $('loading').classList.add('hidden');
+                $('error').textContent = 'Missing campaign id.';
+                $('error').classList.remove('hidden');
+                return;
+            }
+            try {
+                const res = await fetch(`/api/campaigns/${encodeURIComponent(campaignId)}`);
+                if (res.status === 404) throw new Error('not_found');
+                const data = await res.json();
+                CAMPAIGN = data.campaign;
+                SALESPEOPLE = data.salespeople || [];
+                if (ref) {
+                    const person = SALESPEOPLE.find((s) => s.code === ref);
+                    const badge = $('ref-badge');
+                    badge.textContent = person ? `via ${person.name}` : `via ${ref}`;
+                    badge.classList.remove('hidden');
+                }
+                render();
+            } catch {
+                $('loading').classList.add('hidden');
+                $('error').textContent = 'Campaign not found.';
+                $('error').classList.remove('hidden');
+            }
+        }
+        load();
+    </script>
+</body>
+
+</html>

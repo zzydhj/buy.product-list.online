@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Campaigns</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+    <link rel="stylesheet" href="/assets/tailwind.css">
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
+        <div class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
+            <h1 class="text-xl font-bold text-gray-800">Product Campaigns</h1>
+            <a href="/admin.html" class="text-sm text-gray-400 hover:text-gray-600">Admin</a>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-6">
+        <div id="loading" class="text-center text-gray-400 py-20">Loading campaigns...</div>
+        <div id="list" class="grid gap-6 md:grid-cols-2"></div>
+        <div id="empty" class="hidden text-center text-gray-400 py-20">No campaigns yet.</div>
+    </main>
+
+    <script>
+        // 活动列表页：只做展示与跳转，数字实时来自 /api/campaigns。
+        // 业务员专属链接形如 /?ref=anna，点击活动卡片时把 ref 原样传给活动页。
+        const params = new URLSearchParams(location.search);
+        const ref = params.get('ref') || '';
+
+        const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+        const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        function statusBadge(c) {
+            if (c.status !== 'active') return '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>';
+            if (c.type === 'flashsale') {
+                const allSoldOut = c.products.every((p) => p.remaining <= 0);
+                if (allSoldOut) return '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-600">Sold out</span>';
+            }
+            return '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700">Active</span>';
+        }
+
+        function typeBadge(c) {
+            return c.type === 'crowdfund'
+                ? '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700">Group Buy</span>'
+                : '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-700">Flash Sale</span>';
+        }
+
+        function summary(c) {
+            if (c.type === 'crowdfund') {
+                const pledged = c.products.reduce((s, p) => s + p.pledged, 0);
+                const target = c.products.reduce((s, p) => s + p.target, 0);
+                const pct = target ? Math.min(100, Math.round((pledged / target) * 100)) : 0;
+                return `
+                    <div class="mt-4">
+                        <div class="flex justify-between text-xs text-gray-500 mb-1">
+                            <span>${fmt(pledged)} reserved</span><span>Goal ${fmt(target)}</span>
+                        </div>
+                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div class="h-full ${pct >= 100 ? 'bg-green-500' : 'bg-blue-500'} rounded-full" style="width:${pct}%"></div>
+                        </div>
+                    </div>`;
+            }
+            const remaining = c.products.reduce((s, p) => s + p.remaining, 0);
+            const total = c.products.reduce((s, p) => s + p.total, 0);
+            const pct = total ? Math.round((remaining / total) * 100) : 0;
+            return `
+                <div class="mt-4">
+                    <div class="flex justify-between text-xs text-gray-500 mb-1">
+                        <span>${fmt(remaining)} left</span><span>of ${fmt(total)}</span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div class="h-full bg-orange-500 rounded-full" style="width:${pct}%"></div>
+                    </div>
+                </div>`;
+        }
+
+        function card(c) {
+            const href = `/campaign.html?id=${encodeURIComponent(c.id)}${ref ? `&ref=${encodeURIComponent(ref)}` : ''}`;
+            const thumbs = c.products.slice(0, 4).map((p) => `
+                <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy"
+                     class="w-12 h-12 object-cover rounded border border-gray-200 bg-white">`).join('');
+            const dateLine = c.start_at && c.end_at ? `${esc(c.start_at)} ~ ${esc(c.end_at)}` : '';
+            return `
+                <a href="${esc(href)}" class="block bg-white rounded-lg border border-gray-200 p-5 hover:shadow-md transition-shadow">
+                    <div class="flex items-center gap-2 mb-2">${typeBadge(c)}${statusBadge(c)}</div>
+                    <h2 class="text-lg font-bold text-gray-800">${esc(c.title)}</h2>
+                    ${dateLine ? `<p class="text-xs text-gray-400 mt-1">${dateLine}</p>` : ''}
+                    <div class="flex items-center gap-2 mt-3">${thumbs}<span class="text-xs text-gray-400 ml-1">${c.products.length} items</span></div>
+                    ${summary(c)}
+                </a>`;
+        }
+
+        async function load() {
+            try {
+                const res = await fetch('/api/campaigns');
+                const data = await res.json();
+                const list = document.getElementById('list');
+                document.getElementById('loading').classList.add('hidden');
+                if (!data.campaigns || !data.campaigns.length) {
+                    document.getElementById('empty').classList.remove('hidden');
+                    return;
+                }
+                list.innerHTML = data.campaigns.map(card).join('');
+            } catch (e) {
+                document.getElementById('loading').textContent = 'Failed to load campaigns. Please refresh.';
+            }
+        }
+        load();
+    </script>
+</body>
+
+</html>

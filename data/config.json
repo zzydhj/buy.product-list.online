@@ -1,0 +1,72 @@
+{
+    "_readme": "活动与人员配置（唯一手工维护的数据文件）。密码一律只存 SHA-256 哈希（node tools/hash.mjs 生成），明文不落盘不进 git。产品 image 省略时默认按 https://hande.zzydhj.com/hande/{id}.jpg 推导（与 product-list-3 主站图床同一约定）。改完本文件后：抢购活动需重跑 seed（node tools/seed.mjs，见 README）初始化 stock 表。",
+    "owner": {
+        "passwordSha256": "6ea999920a62dfd0e546edfaae74afdf8068b018e5e6c778f07a26625fb11fda"
+    },
+    "salespeople": [
+        {
+            "code": "anna",
+            "name": "Anna",
+            "passwordSha256": "0f686ea0fa2501dba537ac5434f4963bdb49e31b1ddb4e7b31358b19e9dfcc5e"
+        },
+        {
+            "code": "bob",
+            "name": "Bob",
+            "passwordSha256": "a6575b4fb093b03900ef3ddbfab8d8ca0f8703387e86a5c76c098cdaa2d95b29"
+        }
+    ],
+    "campaigns": [
+        {
+            "id": "psa-back-groupbuy-dec2026",
+            "type": "crowdfund",
+            "title": "PSA Back Single Panel Group Buy",
+            "subtitle": "Reach the target quantity and we start production. Reserve yours now - no payment until the goal is reached.",
+            "status": "active",
+            "start_at": "2026-12-09",
+            "end_at": "2026-12-31",
+            "products": [
+                {
+                    "id": "HY079-D",
+                    "name": "HY079-D",
+                    "target": 3000,
+                    "moq": 100
+                },
+                {
+                    "id": "HY080-D",
+                    "name": "HY080-D",
+                    "target": 3000,
+                    "moq": 100
+                },
+                {
+                    "id": "HY081-D",
+                    "name": "HY081-D",
+                    "target": 2000,
+                    "moq": 100
+                }
+            ]
+        },
+        {
+            "id": "flash-psa-dec2026",
+            "type": "flashsale",
+            "title": "December Flash Sale - Ready Stock",
+            "subtitle": "Limited ready stock, first come first served. Orders are confirmed instantly while stock lasts.",
+            "status": "active",
+            "start_at": "2026-12-09",
+            "end_at": "2026-12-20",
+            "products": [
+                {
+                    "id": "HY080-D",
+                    "name": "HY080-D",
+                    "stock": 2000,
+                    "moq": 50
+                },
+                {
+                    "id": "HY081-D",
+                    "name": "HY081-D",
+                    "stock": 1500,
+                    "moq": 50
+                }
+            ]
+        }
+    ]
+}
