@@ -17,14 +17,22 @@
             <a href="/"
                 class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-gray-800 whitespace-nowrap">&larr;
                 All Campaigns</a>
-            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传；颜色按类型区分（蓝=众筹/橙=限量），当前页实心高亮 -->
-            <nav class="flex items-center gap-2 text-sm">
-                <a id="nav-crowdfund" href="/crowd"
-                    class="px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 whitespace-nowrap">Group
-                    Pre-order</a>
-                <a id="nav-flashsale" href="/flash"
-                    class="px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 whitespace-nowrap">Limited
-                    Edition</a>
+            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传。
+                 选中态用「深色实心 + 下方短横线」双重标识，未选中是灰色素字：
+                 靠形态对比而非颜色对比区分，更多入口时也适用 -->
+            <nav class="flex items-center gap-4 text-sm">
+                <div class="flex flex-col items-center">
+                    <a id="nav-crowdfund" href="/crowd"
+                        class="px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap">Group
+                        Pre-order</a>
+                    <span id="nav-crowdfund-bar" class="hidden h-1 w-8 rounded-full bg-gray-800 mt-0.5"></span>
+                </div>
+                <div class="flex flex-col items-center">
+                    <a id="nav-flashsale" href="/flash"
+                        class="px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap">Limited
+                        Edition</a>
+                    <span id="nav-flashsale-bar" class="hidden h-1 w-8 rounded-full bg-gray-800 mt-0.5"></span>
+                </div>
             </nav>
             <span id="ref-badge" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
         </div>
@@ -175,16 +183,16 @@
         function render() {
             const c = CAMPAIGN;
             document.title = c.title;
-            // 互跳导航：带上当前 ref；颜色按类型区分，当前页实心高亮、另一页浅色可点
+            // 互跳导航：带上当前 ref；选中态 = 深色实心 + 下方短横线，未选中 = 灰色素字（靠形态对比区分）
             const withRef = (path) => (ref ? `${path}?ref=${encodeURIComponent(ref)}` : path);
-            const navOnCrowd = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-600 text-white whitespace-nowrap';
-            const navOffCrowd = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 whitespace-nowrap';
-            const navOnFlash = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-500 text-white whitespace-nowrap';
-            const navOffFlash = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 whitespace-nowrap';
+            const navOn = 'px-4 py-1 rounded-full text-sm font-bold bg-gray-800 text-white whitespace-nowrap';
+            const navOff = 'px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap';
             $('nav-crowdfund').href = withRef('/crowd');
             $('nav-flashsale').href = withRef('/flash');
-            $('nav-crowdfund').className = c.type === 'crowdfund' ? navOnCrowd : navOffCrowd;
-            $('nav-flashsale').className = c.type === 'flashsale' ? navOnFlash : navOffFlash;
+            $('nav-crowdfund').className = c.type === 'crowdfund' ? navOn : navOff;
+            $('nav-flashsale').className = c.type === 'flashsale' ? navOn : navOff;
+            $('nav-crowdfund-bar').classList.toggle('hidden', c.type !== 'crowdfund');
+            $('nav-flashsale-bar').classList.toggle('hidden', c.type !== 'flashsale');
             $('title').textContent = c.title;
             $('subtitle').textContent = c.subtitle || '';
             $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';
