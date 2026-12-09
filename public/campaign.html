@@ -17,22 +17,15 @@
             <a href="/"
                 class="inline-flex items-center px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-sm font-semibold text-gray-600 hover:bg-gray-50 hover:text-gray-800 whitespace-nowrap">&larr;
                 All Campaigns</a>
-            <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传。
-                 选中态用「深色实心 + 下方短横线」双重标识，未选中是灰色素字：
-                 靠形态对比而非颜色对比区分，更多入口时也适用 -->
-            <nav class="flex items-center gap-4 text-sm">
-                <div class="flex flex-col items-center">
-                    <a id="nav-crowdfund" href="/crowd"
-                        class="px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap">Group
-                        Pre-order</a>
-                    <span id="nav-crowdfund-bar" class="hidden h-1 w-8 rounded-full bg-gray-800 mt-0.5"></span>
-                </div>
-                <div class="flex flex-col items-center">
-                    <a id="nav-flashsale" href="/flash"
-                        class="px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap">Limited
-                        Edition</a>
-                    <span id="nav-flashsale-bar" class="hidden h-1 w-8 rounded-full bg-gray-800 mt-0.5"></span>
-                </div>
+            <!-- 互跳导航：分段控件（segmented control）——两个入口同在一个灰底容器里，
+                 当前页白色浮起+阴影，另一页灰字但清晰可见可点；ref 由 JS 拼接透传 -->
+            <nav class="flex items-center bg-gray-200 rounded-full p-1 text-sm shrink-0">
+                <a id="nav-crowdfund" href="/crowd"
+                    class="px-4 py-1.5 rounded-full text-sm font-semibold text-gray-500 hover:text-gray-800 whitespace-nowrap">Group
+                    Pre-order</a>
+                <a id="nav-flashsale" href="/flash"
+                    class="px-4 py-1.5 rounded-full text-sm font-semibold text-gray-500 hover:text-gray-800 whitespace-nowrap">Limited
+                    Edition</a>
             </nav>
             <span id="ref-badge" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
         </div>
@@ -225,16 +218,14 @@
         function render() {
             const c = CAMPAIGN;
             document.title = c.title;
-            // 互跳导航：带上当前 ref；选中态 = 深色实心 + 下方短横线，未选中 = 灰色素字（靠形态对比区分）
+            // 互跳导航：分段控件。当前页 = 白色浮起+阴影，另一页 = 灰字但清晰可见可点
             const withRef = (path) => (ref ? `${path}?ref=${encodeURIComponent(ref)}` : path);
-            const navOn = 'px-4 py-1 rounded-full text-sm font-bold bg-gray-800 text-white whitespace-nowrap';
-            const navOff = 'px-4 py-1 rounded-full text-sm text-gray-500 hover:text-gray-800 hover:bg-gray-100 whitespace-nowrap';
+            const navOn = 'px-4 py-1.5 rounded-full text-sm font-semibold bg-white text-gray-900 shadow whitespace-nowrap';
+            const navOff = 'px-4 py-1.5 rounded-full text-sm font-semibold text-gray-500 hover:text-gray-800 whitespace-nowrap';
             $('nav-crowdfund').href = withRef('/crowd');
             $('nav-flashsale').href = withRef('/flash');
             $('nav-crowdfund').className = c.type === 'crowdfund' ? navOn : navOff;
             $('nav-flashsale').className = c.type === 'flashsale' ? navOn : navOff;
-            $('nav-crowdfund-bar').classList.toggle('hidden', c.type !== 'crowdfund');
-            $('nav-flashsale-bar').classList.toggle('hidden', c.type !== 'flashsale');
             $('title').textContent = c.title;
             $('subtitle').textContent = c.subtitle || '';
             $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';
