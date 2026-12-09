@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,94 +7,81 @@
     <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
     <link rel="stylesheet" href="/assets/tailwind.css">
 </head>
-
-<body class="bg-gray-100 min-h-screen">
-    <header class="bg-white border-b border-gray-200 sticky top-0 z-10">
-        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+<!-- 单屏布局：桌面端（lg）整页不滚动，标题/指引/表单/产品卡一屏放下；
+     产品极多时仅卡片区内滚动；手机端退化为自然滚动保证可用。 -->
+<body class="bg-gray-100 lg:h-screen lg:overflow-hidden flex flex-col">
+    <header class="bg-white border-b border-gray-200 shrink-0">
+        <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
             <a href="/" class="text-sm text-gray-400 hover:text-gray-600 whitespace-nowrap">&larr; All</a>
             <!-- 互跳导航：短入口永久链接，ref 归属由 JS 拼接透传；当前活动类型高亮 -->
             <nav class="flex items-center gap-1 text-sm">
-                <a id="nav-crowdfund" href="/crowd" class="px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600">Group Buy</a>
-                <a id="nav-flashsale" href="/flash" class="px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600">Flash Sale</a>
+                <a id="nav-crowdfund" href="/crowd" class="px-3 py-1 rounded-full text-gray-400 hover:text-gray-600">Group Pre-order</a>
+                <a id="nav-flashsale" href="/flash" class="px-3 py-1 rounded-full text-gray-400 hover:text-gray-600">Limited Edition</a>
             </nav>
             <span id="ref-badge" class="hidden text-xs text-gray-400 whitespace-nowrap"></span>
         </div>
     </header>
 
-    <main class="max-w-5xl mx-auto px-4 py-6">
-        <div id="loading" class="text-center text-gray-400 py-20">Loading...</div>
+    <main class="flex-1 lg:overflow-hidden flex flex-col w-full max-w-6xl mx-auto px-4 py-3">
+        <div id="loading" class="text-center text-gray-400 py-20 m-auto">Loading...</div>
 
-        <div id="content" class="hidden">
-            <div class="mb-6">
-                <div id="badges" class="flex items-center gap-2 mb-2"></div>
-                <h1 id="title" class="text-2xl font-bold text-gray-800"></h1>
-                <p id="subtitle" class="text-sm text-gray-500 mt-1"></p>
-                <p id="dates" class="text-xs text-gray-400 mt-1"></p>
+        <div id="content" class="hidden flex-1 lg:overflow-hidden flex-col">
+            <!-- 标题行：徽章 + 标题 + 日期一行放平，压缩纵向空间 -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 shrink-0">
+                <span id="type-badge"></span>
+                <span id="ended-badge" class="hidden px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>
+                <h1 id="title" class="text-lg font-bold text-gray-800"></h1>
+                <span id="dates" class="text-xs text-gray-400"></span>
             </div>
+            <p id="subtitle" class="text-xs text-gray-500 mb-2 shrink-0"></p>
 
-            <!-- 角色指引：客户一眼知道怎么买（按活动类型渲染不同文案） -->
-            <div id="guide-crowdfund" class="hidden bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-                <p class="text-sm text-blue-800">
-                    <span class="font-bold">How it works:</span>
-                    1) Enter your email and desired quantities below.
-                    2) When the combined total reaches the goal, production is confirmed.
-                    3) Your sales representative will contact you with next steps.
-                    Prefer talking to someone? Your sales rep can submit this form for you.
-                </p>
-            </div>
-            <div id="guide-flashsale" class="hidden bg-orange-50 border border-orange-200 rounded-lg p-4 mb-6">
-                <p class="text-sm text-orange-800">
-                    <span class="font-bold">How to order:</span>
-                    contact your sales representative - they will secure the stock for you.
-                    Quantities are limited and deducted in real time, first come first served.
-                </p>
-            </div>
+            <!-- 角色指引：压成一行小字，客户一眼知道怎么买（按活动类型显示其一） -->
+            <p id="guide-crowdfund" class="hidden text-xs text-blue-700 bg-blue-50 border border-blue-200 rounded px-3 py-1.5 mb-2 shrink-0">
+                <span class="font-bold">How it works:</span>
+                enter your email and quantities below - production starts when the goal is reached - your sales rep will contact you. Your rep can also submit this form for you.
+            </p>
+            <p id="guide-flashsale" class="hidden text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-3 py-1.5 mb-2 shrink-0">
+                <span class="font-bold">How to order:</span>
+                contact your sales representative to secure stock - limited quantities, deducted in real time, first come first served.
+            </p>
 
-            <!-- 众筹表单：邮箱（整个活动一次提交，数量按型号填） -->
-            <div id="pledge-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
-                <h2 class="text-sm font-bold text-gray-700 mb-3">Reserve your quantity</h2>
-                <div class="flex flex-col sm:flex-row gap-3">
+            <!-- 众筹表单：邮箱 + 提交一行 -->
+            <div id="pledge-panel" class="hidden shrink-0 mb-3">
+                <div class="flex flex-col sm:flex-row gap-2 items-stretch">
                     <input id="pledge-email" type="email" placeholder="Your email address"
-                        class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-                    <button id="pledge-submit"
-                        class="px-6 py-2 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                           class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400">
+                    <button id="pledge-submit" class="px-6 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed whitespace-nowrap">
                         Submit Reservation
                     </button>
                 </div>
-                <p class="text-xs text-gray-400 mt-2">
-                    No payment now. We contact you by email when the goal is reached.
-                    Resubmitting with the same email updates your quantities.
-                </p>
+                <p class="text-xs text-gray-400 mt-1">No payment now. Resubmitting with the same email updates your quantities.</p>
             </div>
 
-            <!-- 抢购表单：业务员身份（sessionStorage 记住，密码即身份） -->
-            <div id="order-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
-                <h2 class="text-sm font-bold text-gray-700 mb-3">Salesperson sign-in <span class="font-normal text-gray-400">- for sales reps only, customers please contact your rep above</span></h2>
-                <div class="flex flex-col sm:flex-row gap-3">
+            <!-- 抢购表单：业务员身份一行（密码即身份） -->
+            <div id="order-panel" class="hidden shrink-0 mb-3">
+                <div class="flex flex-col sm:flex-row gap-2 items-stretch">
+                    <span class="text-xs text-gray-500 self-center whitespace-nowrap font-semibold">For sales reps:</span>
                     <select id="order-salesperson"
-                        class="border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
+                            class="border border-gray-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
                     <input id="order-password" type="password" placeholder="Your password"
-                        class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
+                           class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400">
                 </div>
-                <p class="text-xs text-gray-400 mt-2">
-                    Place orders on behalf of your customers after they confirm quantities with you.
-                </p>
+                <p class="text-xs text-gray-400 mt-1">Customers: please contact your sales rep to place orders on your behalf.</p>
             </div>
 
-            <div id="products" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+            <!-- 产品区：占满剩余高度；卡片紧凑化（小图 + 关键数字），超出仅此区内滚动 -->
+            <div id="products" class="flex-1 lg:overflow-y-auto grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 content-start pb-3"></div>
         </div>
 
-        <div id="error" class="hidden text-center text-red-500 py-20"></div>
+        <div id="error" class="hidden text-center text-red-500 py-20 m-auto"></div>
     </main>
 
     <!-- 轻提示 -->
-    <div id="toast"
-        class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50">
-    </div>
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-2 rounded text-sm text-white shadow-lg z-50"></div>
 
     <script>
         // 活动页：?id=活动ID [&ref=业务员码]。按活动类型渲染众筹或抢购形态。
-        // 众筹：整页一个表单（邮箱 + 每型号数量）；抢购：每卡片数量 + Order 按钮，业务员身份共享。
+        // 众筹：页首一个表单（邮箱 + 每型号数量在卡片上）；抢购：每卡片数量 + Order，业务员身份共享。
         const params = new URLSearchParams(location.search);
         const campaignId = params.get('id') || '';
         const ref = params.get('ref') || '';
@@ -122,22 +108,21 @@
             const pct = p.target ? Math.min(100, Math.round((p.pledged / p.target) * 100)) : 0;
             const reached = p.pledged >= p.target;
             return `
-                <div class="bg-white rounded-lg border border-gray-200 p-4 flex flex-col">
-                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full aspect-square object-cover rounded bg-gray-50 border border-gray-100">
-                    <h3 class="text-sm font-bold text-gray-700 mt-3 text-center break-all">${esc(p.name)}</h3>
-                    <div class="mt-2">
-                        <div class="flex justify-between text-xs text-gray-500 mb-1">
-                            <span>${fmt(p.pledged)} reserved</span><span>Goal ${fmt(p.target)}</span>
-                        </div>
-                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col">
+                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-24 object-contain rounded bg-gray-50">
+                    <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
+                    <div class="mt-1.5">
+                        <div class="h-1.5 bg-gray-200 rounded-full overflow-hidden">
                             <div class="h-full ${reached ? 'bg-green-500' : 'bg-blue-500'} rounded-full" style="width:${pct}%"></div>
                         </div>
-                        ${reached ? '<p class="text-xs text-green-600 font-semibold mt-1 text-center">Goal reached - production confirmed</p>' : ''}
+                        <div class="flex justify-between text-xs mt-1">
+                            <span class="${reached ? 'text-green-600 font-bold' : 'text-gray-500'}">${reached ? 'Goal reached' : `${fmt(p.pledged)} / ${fmt(p.target)}`}</span>
+                            <span class="text-gray-400">${pct}%</span>
+                        </div>
                     </div>
-                    <div class="mt-3 pt-3 border-t border-gray-100">
-                        <label class="text-xs text-gray-400 block mb-1">Quantity${p.moq > 1 ? ` (min ${fmt(p.moq)})` : ''}</label>
-                        <input type="number" min="${p.moq || 1}" step="${p.moq || 1}" placeholder="0" data-pid="${esc(p.id)}"
-                               class="pledge-qty w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-100">
+                    <div class="mt-2 pt-2 border-t border-gray-100">
+                        <input type="number" min="${p.moq || 1}" step="${p.moq || 1}" placeholder="Qty${p.moq > 1 ? ` (min ${fmt(p.moq)})` : ''}" data-pid="${esc(p.id)}"
+                               class="pledge-qty w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:bg-gray-100">
                     </div>
                 </div>`;
         }
@@ -146,21 +131,21 @@
             const soldOut = p.remaining <= 0;
             const pct = p.total ? Math.round((p.remaining / p.total) * 100) : 0;
             return `
-                <div class="bg-white rounded-lg border border-gray-200 p-4 flex flex-col ${soldOut ? 'opacity-60' : ''}">
-                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full aspect-square object-cover rounded bg-gray-50 border border-gray-100">
-                    <h3 class="text-sm font-bold text-gray-700 mt-3 text-center break-all">${esc(p.name)}</h3>
-                    <div class="text-center mt-2">
-                        <span class="text-2xl font-extrabold ${soldOut ? 'text-red-500' : 'text-orange-500'}" data-remaining="${esc(p.id)}">${soldOut ? 'Sold out' : fmt(p.remaining)}</span>
+                <div class="bg-white rounded-lg border border-gray-200 p-3 flex flex-col ${soldOut ? 'opacity-60' : ''}">
+                    <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-24 object-contain rounded bg-gray-50">
+                    <h3 class="text-xs font-bold text-gray-700 mt-2 text-center break-all">${esc(p.name)}</h3>
+                    <div class="text-center mt-1">
+                        <span class="text-xl font-extrabold ${soldOut ? 'text-red-500' : 'text-orange-500'}" data-remaining="${esc(p.id)}">${soldOut ? 'Sold out' : fmt(p.remaining)}</span>
                         <span class="text-xs text-gray-400 block">of ${fmt(p.total)} left</span>
                     </div>
-                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden mt-2">
+                    <div class="h-1.5 bg-gray-200 rounded-full overflow-hidden mt-1">
                         <div class="h-full bg-orange-500 rounded-full" style="width:${pct}%"></div>
                     </div>
-                    <div class="mt-3 pt-3 border-t border-gray-100 flex gap-2">
+                    <div class="mt-2 pt-2 border-t border-gray-100 flex gap-1.5">
                         <input type="number" min="${p.moq || 1}" step="${p.moq || 1}" placeholder="Qty${p.moq > 1 ? ` (min ${fmt(p.moq)})` : ''}" data-pid="${esc(p.id)}"
-                               class="order-qty flex-1 min-w-0 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-gray-100"
+                               class="order-qty flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-gray-100"
                                ${soldOut ? 'disabled' : ''}>
-                        <button data-pid="${esc(p.id)}" class="order-btn px-4 py-1.5 bg-orange-500 text-white text-sm font-semibold rounded hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        <button data-pid="${esc(p.id)}" class="order-btn px-3 py-1 bg-orange-500 text-white text-sm font-semibold rounded hover:bg-orange-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
                                 ${soldOut ? 'disabled' : ''}>Order</button>
                     </div>
                 </div>`;
@@ -171,8 +156,8 @@
             document.title = c.title;
             // 互跳导航：带上当前 ref，高亮当前活动类型
             const withRef = (path) => (ref ? `${path}?ref=${encodeURIComponent(ref)}` : path);
-            const navActive = 'px-3 py-1.5 rounded-full font-semibold bg-gray-800 text-white';
-            const navIdle = 'px-3 py-1.5 rounded-full text-gray-400 hover:text-gray-600';
+            const navActive = 'px-3 py-1 rounded-full font-semibold bg-gray-800 text-white';
+            const navIdle = 'px-3 py-1 rounded-full text-gray-400 hover:text-gray-600';
             $('nav-crowdfund').href = withRef('/crowd');
             $('nav-flashsale').href = withRef('/flash');
             $('nav-crowdfund').className = c.type === 'crowdfund' ? navActive : navIdle;
@@ -180,12 +165,10 @@
             $('title').textContent = c.title;
             $('subtitle').textContent = c.subtitle || '';
             $('dates').textContent = c.start_at && c.end_at ? `${c.start_at} ~ ${c.end_at}` : '';
-            $('badges').innerHTML = c.type === 'crowdfund'
-                ? '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700">Group Buy</span>'
-                : '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-700">Flash Sale</span>';
-            if (c.status !== 'active') {
-                $('badges').innerHTML += '<span class="inline-block px-2 py-0.5 rounded text-xs font-semibold bg-gray-200 text-gray-500">Ended</span>';
-            }
+            $('type-badge').innerHTML = c.type === 'crowdfund'
+                ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-700">Group Pre-order</span>'
+                : '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-orange-100 text-orange-700">Limited Edition</span>';
+            $('ended-badge').classList.toggle('hidden', c.status === 'active');
 
             const isActive = c.status === 'active';
             // 角色指引：只在活动进行中时显示（已结束的页面只展示结果，不再引导下单）
@@ -212,7 +195,9 @@
                 document.querySelectorAll('.order-btn').forEach((el) => { el.disabled = true; });
             }
             $('loading').classList.add('hidden');
-            $('content').classList.remove('hidden');
+            const content = $('content');
+            content.classList.remove('hidden');
+            content.classList.add('flex'); // hidden 切换后恢复 flex 列布局（单屏约束依赖它）
         }
 
         // ---------- 提交 ----------
@@ -239,7 +224,7 @@
                 if (!res.ok) {
                     const msg = data.error === 'qty_too_large' ? 'Quantity is too large - please double check.'
                         : data.error === 'invalid_email' ? 'Please enter a valid email address.'
-                            : `Submission failed (${data.error || res.status}).`;
+                        : `Submission failed (${data.error || res.status}).`;
                     return toast(msg, false);
                 }
                 // 用服务端返回的最新合计刷新进度条
@@ -281,7 +266,6 @@
                 const p = CAMPAIGN.products.find((x) => x.id === productId);
                 if (p) p.remaining = data.remaining;
                 render();
-                qtyEl.value = '';
                 toast(`Order confirmed: ${fmt(qty)} x ${productId}. Remaining ${fmt(data.remaining)}.`);
             } catch {
                 toast('Network error, please try again.', false);
@@ -327,5 +311,4 @@
         load();
     </script>
 </body>
-
 </html>

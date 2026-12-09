@@ -1,6 +1,6 @@
 # buy.product-list.online
 
-众筹（Group Buy）+ 限时抢购（Flash Sale）活动站。
+众筹（UI 名 Group Pre-order，内部 type=crowdfund）+ 限量款（UI 名 Limited Edition，内部 type=flashsale）活动站。
 Cloudflare Pages（静态页 + Functions API）+ D1（SQLite），与 product-list-3 主站完全独立。
 
 ## 业务模型
@@ -10,7 +10,7 @@ Cloudflare Pages（静态页 + Functions API）+ D1（SQLite），与 product-li
 - **抢购**：预设库存，业务员选自己名字 + 专属密码代客户下单，库存原子扣减，扣完即止。
 - **业务员归属**：专属链接 `https://域名/flash?ref=业务员码`（抢购）或 `https://域名/crowd?ref=业务员码`（众筹）。
   短入口是**永久链接**：服务端自动 302 到当前进行中的对应类型活动，换活动/开新一期不用换链接；
-  活动页顶部有 Group Buy / Flash Sale 互跳导航（ref 自动透传），客户发一个链接两类活动都能逛。
+  活动页顶部有 Group Pre-order / Limited Edition 互跳导航（ref 自动透传），客户发一个链接两类活动都能逛。
 
 ## 目录结构
 

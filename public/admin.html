@@ -38,10 +38,16 @@
             <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-5 text-sm text-gray-600">
                 <p class="font-bold text-gray-700 mb-2">How to use this dashboard</p>
                 <ul class="list-disc pl-5 space-y-1">
-                    <li><b>Group Buy tab</b>: reserved quantity per product per salesperson vs target. A green <b>Total ✓</b> means the goal is reached - safe to arrange production for that product.</li>
-                    <li><b>Flash Sale tab</b>: who sold how much, and live remaining stock. Every order deducts stock instantly - no overselling.</li>
-                    <li><b>Export CSV</b>: download pledge / order details and open directly in Excel, for production planning and customer follow-up.</li>
-                    <li><b>Salesperson links</b>: send each rep their own link <code class="bg-gray-200 px-1 rounded text-xs">/flash?ref=code</code> or <code class="bg-gray-200 px-1 rounded text-xs">/crowd?ref=code</code> - every submission is attributed to them automatically, so you always know which rep brought the volume.</li>
+                    <li><b>Group Pre-order tab</b>: reserved quantity per product per salesperson vs target. A green
+                        <b>Total ✓</b> means the goal is reached - safe to arrange production for that product.</li>
+                    <li><b>Limited Edition tab</b>: who sold how much, and live remaining stock. Every order deducts
+                        stock instantly - no overselling.</li>
+                    <li><b>Export CSV</b>: download pledge / order details and open directly in Excel, for production
+                        planning and customer follow-up.</li>
+                    <li><b>Salesperson links</b>: send each rep their own link <code
+                            class="bg-gray-200 px-1 rounded text-xs">/flash?ref=code</code> or <code
+                            class="bg-gray-200 px-1 rounded text-xs">/crowd?ref=code</code> - every submission is
+                        attributed to them automatically, so you always know which rep brought the volume.</li>
                 </ul>
             </div>
 
@@ -60,10 +66,10 @@
             <div class="flex gap-2 mb-4">
                 <button id="tab-crowdfund"
                     class="px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-gray-200 bg-white text-gray-800">Group
-                    Buy</button>
+                    Pre-order</button>
                 <button id="tab-flashsale"
-                    class="px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-transparent text-gray-400">Flash
-                    Sale</button>
+                    class="px-4 py-2 rounded-t text-sm font-semibold border border-b-0 border-transparent text-gray-400">Limited
+                    Edition</button>
             </div>
 
             <!-- 汇总矩阵 + 明细表 由 JS 渲染 -->
@@ -225,7 +231,7 @@
             const filter = $('campaign-filter');
             const keep = filter.value;
             filter.innerHTML = '<option value="">All campaigns</option>'
-                + DATA.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.title)} (${c.type === 'crowdfund' ? 'Group Buy' : 'Flash Sale'})</option>`).join('');
+                + DATA.campaigns.map((c) => `<option value="${esc(c.id)}">${esc(c.title)} (${c.type === 'crowdfund' ? 'Group Pre-order' : 'Limited Edition'})</option>`).join('');
             if (keep) filter.value = keep;
             $('login').classList.add('hidden');
             $('panel').classList.remove('hidden');
