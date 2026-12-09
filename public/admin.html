@@ -34,6 +34,17 @@
 
         <!-- 数据面板 -->
         <div id="panel" class="hidden">
+            <!-- 老板使用指南：每张表怎么读、什么时候排产、数据怎么导 -->
+            <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-5 text-sm text-gray-600">
+                <p class="font-bold text-gray-700 mb-2">How to use this dashboard</p>
+                <ul class="list-disc pl-5 space-y-1">
+                    <li><b>Group Buy tab</b>: reserved quantity per product per salesperson vs target. A green <b>Total ✓</b> means the goal is reached - safe to arrange production for that product.</li>
+                    <li><b>Flash Sale tab</b>: who sold how much, and live remaining stock. Every order deducts stock instantly - no overselling.</li>
+                    <li><b>Export CSV</b>: download pledge / order details and open directly in Excel, for production planning and customer follow-up.</li>
+                    <li><b>Salesperson links</b>: send each rep their own link <code class="bg-gray-200 px-1 rounded text-xs">/flash?ref=code</code> or <code class="bg-gray-200 px-1 rounded text-xs">/crowd?ref=code</code> - every submission is attributed to them automatically, so you always know which rep brought the volume.</li>
+                </ul>
+            </div>
+
             <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-5">
                 <select id="campaign-filter" class="border border-gray-300 rounded px-3 py-2 text-sm bg-white"></select>
                 <div class="flex gap-2 ml-auto">

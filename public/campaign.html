@@ -33,6 +33,24 @@
                 <p id="dates" class="text-xs text-gray-400 mt-1"></p>
             </div>
 
+            <!-- 角色指引：客户一眼知道怎么买（按活动类型渲染不同文案） -->
+            <div id="guide-crowdfund" class="hidden bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                <p class="text-sm text-blue-800">
+                    <span class="font-bold">How it works:</span>
+                    1) Enter your email and desired quantities below.
+                    2) When the combined total reaches the goal, production is confirmed.
+                    3) Your sales representative will contact you with next steps.
+                    Prefer talking to someone? Your sales rep can submit this form for you.
+                </p>
+            </div>
+            <div id="guide-flashsale" class="hidden bg-orange-50 border border-orange-200 rounded-lg p-4 mb-6">
+                <p class="text-sm text-orange-800">
+                    <span class="font-bold">How to order:</span>
+                    contact your sales representative - they will secure the stock for you.
+                    Quantities are limited and deducted in real time, first come first served.
+                </p>
+            </div>
+
             <!-- 众筹表单：邮箱（整个活动一次提交，数量按型号填） -->
             <div id="pledge-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
                 <h2 class="text-sm font-bold text-gray-700 mb-3">Reserve your quantity</h2>
@@ -52,7 +70,7 @@
 
             <!-- 抢购表单：业务员身份（sessionStorage 记住，密码即身份） -->
             <div id="order-panel" class="hidden bg-white rounded-lg border border-gray-200 p-5 mb-6">
-                <h2 class="text-sm font-bold text-gray-700 mb-3">Salesperson sign-in</h2>
+                <h2 class="text-sm font-bold text-gray-700 mb-3">Salesperson sign-in <span class="font-normal text-gray-400">- for sales reps only, customers please contact your rep above</span></h2>
                 <div class="flex flex-col sm:flex-row gap-3">
                     <select id="order-salesperson"
                         class="border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"></select>
@@ -170,6 +188,9 @@
             }
 
             const isActive = c.status === 'active';
+            // 角色指引：只在活动进行中时显示（已结束的页面只展示结果，不再引导下单）
+            $('guide-crowdfund').classList.toggle('hidden', !(isActive && c.type === 'crowdfund'));
+            $('guide-flashsale').classList.toggle('hidden', !(isActive && c.type === 'flashsale'));
             $('products').innerHTML = c.products.map(c.type === 'crowdfund' ? productCardCrowdfund : productCardFlashsale).join('');
             if (c.type === 'crowdfund') {
                 $('pledge-panel').classList.toggle('hidden', !isActive);
